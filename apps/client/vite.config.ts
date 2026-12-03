@@ -8,6 +8,8 @@ const serverPort = Number(process.env.SERVER_PORT ?? 8420);
 
 export default defineConfig({
   plugins: [react()],
+  // Relative asset paths so the build also works from a sub-path (static hosts, the hosted practice page).
+  base: './',
   server: {
     port: clientPort,
     // Fail loudly instead of silently moving to another port, so the URL in the README is always right.

@@ -7,6 +7,7 @@
     "dev": "pnpm --parallel --filter @pixelstrike/server --filter @pixelstrike/client dev",
     "dev:client": "pnpm --filter @pixelstrike/client dev",
     "dev:server": "pnpm --filter @pixelstrike/server dev",
+    "build:offline": "VITE_OFFLINE=1 pnpm --filter @pixelstrike/client build",
     "build": "pnpm --filter @pixelstrike/client build",
     "start": "pnpm build && pnpm --filter @pixelstrike/server start",
     "test": "vitest run",

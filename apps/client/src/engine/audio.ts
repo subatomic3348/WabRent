@@ -36,7 +36,11 @@ export class AudioEngine {
   /** Must be called from a user gesture (the Play click) to satisfy autoplay rules. */
   resume(): void {
     if (!this.ctx) {
-      this.ctx = new AudioContext();
+      try {
+        this.ctx = new AudioContext();
+      } catch {
+        return; // Audio unavailable (sandboxed frame, old browser): play silently.
+      }
       this.master = this.ctx.createGain();
       this.master.gain.value = this.volume;
       this.master.connect(this.ctx.destination);
@@ -49,7 +53,7 @@ export class AudioEngine {
         data[i] = (seed / 0x7fffffff) * 2 - 1;
       }
     }
-    void this.ctx.resume();
+    this.ctx.resume().catch(() => {});
   }
 
   setVolume(v: number): void {
