@@ -1,12 +1,17 @@
 import { useEffect, useRef } from 'react';
-import { GameSession } from '../game/session';
+import type { BaseSession } from '../game/base-session';
+import { LocalSession } from '../game/local-session';
+import { OnlineSession } from '../game/online-session';
+import type { MatchInfo } from '../net/client';
 import { useHud } from '../stores/hud';
 import { useUi } from '../stores/ui';
 import { Hud } from './hud/Hud';
 import { PauseMenu } from './menus/PauseMenu';
 
+export type GameMode = { kind: 'practice' } | { kind: 'online'; match: MatchInfo; playerId: string };
+
 /** Mounts the game canvas and owns the session's lifetime. The game loop itself runs outside React. */
-export function GameView() {
+export function GameView({ mode }: { mode: GameMode }) {
   const ref = useRef<HTMLDivElement>(null);
   const locked = useHud((s) => s.pointerLocked);
   const settingsOpen = useUi((s) => s.settingsOpen);
@@ -14,9 +19,9 @@ export function GameView() {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let session: GameSession;
+    let session: BaseSession;
     try {
-      session = new GameSession(el);
+      session = mode.kind === 'practice' ? new LocalSession(el) : new OnlineSession(el, mode.match, mode.playerId);
     } catch (err) {
       useUi.getState().setError(err instanceof Error ? err.message : String(err));
       useUi.getState().setScreen('title');
@@ -24,20 +29,21 @@ export function GameView() {
     }
     useUi.getState().setSession(session);
     session.start();
-    // Development-only handle for debugging and automated browser checks.
-    if (import.meta.env.DEV) (window as unknown as { __pixelstrike?: GameSession }).__pixelstrike = session;
     void session.requestLock();
+    // Development-only handle for debugging and automated browser checks.
+    if (import.meta.env.DEV) (window as unknown as { __pixelstrike?: BaseSession }).__pixelstrike = session;
     return () => {
       session.dispose();
       useUi.getState().setSession(null);
+      useHud.setState({ match: null, pointerLocked: false });
     };
   }, []);
 
   return (
     <div className="game-root">
       <div className="game-viewport" ref={ref} />
-      <Hud />
-      {!locked && !settingsOpen && <PauseMenu />}
+      <Hud online={mode.kind === 'online'} />
+      {!locked && !settingsOpen && <PauseMenu online={mode.kind === 'online'} />}
     </div>
   );
 }

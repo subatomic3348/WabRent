@@ -8,6 +8,30 @@ export class AudioEngine {
   private noise: AudioBuffer | null = null;
   private volume = 0.7;
   private stepFlip = false;
+  private listener = { x: 0, z: 0, yaw: 0 };
+
+  /** Camera position and facing, for placing other players' sounds. */
+  setListener(x: number, z: number, yaw: number): void {
+    this.listener = { x, z, yaw };
+  }
+
+  /** Output node for a sound: plain for your own sounds, distance-faded and panned for others'. */
+  private out(at?: { x: number; z: number }): AudioNode | null {
+    const { ctx, master } = this;
+    if (!ctx || !master) return null;
+    if (!at) return master;
+    const dx = at.x - this.listener.x;
+    const dz = at.z - this.listener.z;
+    const dist = Math.hypot(dx, dz);
+    const gain = ctx.createGain();
+    gain.gain.value = Math.max(0, 1 - dist / 45) ** 1.6;
+    const pan = ctx.createStereoPanner();
+    // Project onto the listener's right vector (yaw 0 faces -Z, right is +X).
+    const right = dx * Math.cos(this.listener.yaw) - dz * Math.sin(this.listener.yaw);
+    pan.pan.value = dist > 0.01 ? Math.max(-0.9, Math.min(0.9, right / Math.max(dist, 1))) : 0;
+    gain.connect(pan).connect(master);
+    return gain;
+  }
 
   /** Must be called from a user gesture (the Play click) to satisfy autoplay rules. */
   resume(): void {
@@ -39,6 +63,7 @@ export class AudioEngine {
   }
 
   private noiseBurst(opts: {
+    pos?: { x: number; z: number };
     at?: number;
     duration: number;
     gain: number;
@@ -47,8 +72,9 @@ export class AudioEngine {
     q?: number;
     freqEnd?: number;
   }): void {
-    const { ctx, master, noise } = this;
-    if (!ctx || !master || !noise) return;
+    const { ctx, noise } = this;
+    const dest = this.out(opts.pos);
+    if (!ctx || !dest || !noise) return;
     const t = ctx.currentTime + (opts.at ?? 0);
     const src = ctx.createBufferSource();
     src.buffer = noise;
@@ -60,13 +86,22 @@ export class AudioEngine {
     const g = ctx.createGain();
     g.gain.setValueAtTime(opts.gain, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + opts.duration);
-    src.connect(f).connect(g).connect(master);
+    src.connect(f).connect(g).connect(dest);
     src.start(t, Math.random() * 0.5, opts.duration + 0.05);
   }
 
-  private tone(opts: { at?: number; freq: number; freqEnd?: number; duration: number; gain: number; type?: OscillatorType }): void {
-    const { ctx, master } = this;
-    if (!ctx || !master) return;
+  private tone(opts: {
+    pos?: { x: number; z: number };
+    at?: number;
+    freq: number;
+    freqEnd?: number;
+    duration: number;
+    gain: number;
+    type?: OscillatorType;
+  }): void {
+    const { ctx } = this;
+    const dest = this.out(opts.pos);
+    if (!ctx || !dest) return;
     const t = ctx.currentTime + (opts.at ?? 0);
     const o = ctx.createOscillator();
     o.type = opts.type ?? 'sine';
@@ -75,16 +110,16 @@ export class AudioEngine {
     const g = ctx.createGain();
     g.gain.setValueAtTime(opts.gain, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + opts.duration);
-    o.connect(g).connect(master);
+    o.connect(g).connect(dest);
     o.start(t);
     o.stop(t + opts.duration + 0.02);
   }
 
-  gunshot(): void {
+  gunshot(pos?: { x: number; z: number }): void {
     const jitter = 1 + (Math.random() - 0.5) * 0.08;
-    this.noiseBurst({ duration: 0.16, gain: 0.55, filter: 'lowpass', freq: 5200 * jitter, freqEnd: 700 });
-    this.noiseBurst({ duration: 0.05, gain: 0.35, filter: 'highpass', freq: 2500 });
-    this.tone({ freq: 140 * jitter, freqEnd: 45, duration: 0.11, gain: 0.6, type: 'triangle' });
+    this.noiseBurst({ pos, duration: 0.16, gain: 0.55, filter: 'lowpass', freq: 5200 * jitter, freqEnd: 700 });
+    this.noiseBurst({ pos, duration: 0.05, gain: 0.35, filter: 'highpass', freq: 2500 });
+    this.tone({ pos, freq: 140 * jitter, freqEnd: 45, duration: 0.11, gain: 0.6, type: 'triangle' });
   }
 
   dryFire(): void {
@@ -97,10 +132,12 @@ export class AudioEngine {
     this.noiseBurst({ at: duration * 0.85, duration: 0.04, gain: 0.35, filter: 'bandpass', freq: 2600, q: 4 });
   }
 
-  footstep(): void {
+  footstep(pos?: { x: number; z: number }): void {
     this.stepFlip = !this.stepFlip;
-    this.noiseBurst({ duration: 0.07, gain: 0.22, filter: 'lowpass', freq: this.stepFlip ? 700 : 560 });
-    this.tone({ freq: this.stepFlip ? 90 : 80, duration: 0.05, gain: 0.12 });
+    // Other players' steps are louder than your own so they can be heard through the map.
+    const k = pos ? 1.6 : 1;
+    this.noiseBurst({ pos, duration: 0.07, gain: 0.22 * k, filter: 'lowpass', freq: this.stepFlip ? 700 : 560 });
+    this.tone({ pos, freq: this.stepFlip ? 90 : 80, duration: 0.05, gain: 0.12 * k });
   }
 
   jump(): void {

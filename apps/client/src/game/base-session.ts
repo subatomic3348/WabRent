@@ -1,38 +1,19 @@
 import * as THREE from 'three';
-import {
-  createWorld,
-  DEG,
-  eyeHeight,
-  parseMap,
-  spawnPlayer,
-  stepWorld,
-  type PlayerState,
-  type SimEvent,
-  type SimWorld,
-} from '@pixelstrike/sim';
-import {
-  BUILTIN_MAPS,
-  MATERIALS,
-  PREFABS,
-  resolveEnvironment,
-  SIM_CONTENT,
-  WEAPONS,
-  HORNET_AR,
-} from '@pixelstrike/content';
+import { DEG, eyeHeight, parseMap, type MapData, type PlayerState, type SimEvent, type SimWorld } from '@pixelstrike/sim';
+import { BUILTIN_MAPS, MATERIALS, PREFABS, resolveEnvironment, WEAPONS } from '@pixelstrike/content';
 import { AudioEngine } from '../engine/audio';
 import { InputController } from '../engine/input';
 import { FixedLoop } from '../engine/loop';
 import { PixelRenderer } from '../engine/renderer';
-import { DummyViews } from '../render/dummies';
 import { Effects } from '../render/effects';
 import { EnvironmentView } from '../render/environment';
+import { HumanoidViews, type HumanoidState } from '../render/humanoids';
 import { buildMapGroup, disposeGroup } from '../render/map-builder';
 import { MaterialLibrary } from '../render/textures';
 import { Viewmodel } from '../render/viewmodel';
-import { patchHud, pushKill, useHud } from '../stores/hud';
+import { patchHud, pushKill, useHud, type Side } from '../stores/hud';
 import { useSettings } from '../stores/settings';
-
-const LOCAL_ID = 'local';
+import type { PlayerInput } from '@pixelstrike/sim';
 
 interface Snapshot {
   pos: THREE.Vector3;
@@ -41,29 +22,40 @@ interface Snapshot {
   eye: number;
 }
 
+export function loadMap(mapId: string): MapData {
+  const parsed = parseMap(BUILTIN_MAPS[mapId], {
+    knownPrefabs: new Set(PREFABS.keys()),
+    knownMaterials: new Set(MATERIALS.keys()),
+  });
+  if (!parsed.ok) throw new Error(`Map ${mapId} is invalid:\n${parsed.errors.join('\n')}`);
+  return parsed.map;
+}
+
 /**
- * Client-side game session: owns one simulation world plus everything that presents it.
- * In Milestone 1 it steps the sim locally; in Phase 2 the same structure predicts the local
- * player and applies server snapshots instead.
+ * Presents a simulation world: camera, rendering, viewmodel, effects, audio and HUD.
+ * Subclasses decide where the truth comes from: a local world (practice) or a server
+ * with client-side prediction (online).
  */
-export class GameSession {
-  readonly world: SimWorld;
-  readonly player: PlayerState;
-  private readonly renderer: PixelRenderer;
-  private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(75, 1, 0.05, 1000);
+export abstract class BaseSession {
+  abstract readonly world: SimWorld;
+  /** The player this client controls (predicted when online). */
+  abstract readonly player: PlayerState;
   readonly input: InputController;
+  protected readonly renderer: PixelRenderer;
+  protected readonly scene = new THREE.Scene();
+  protected readonly camera = new THREE.PerspectiveCamera(75, 1, 0.05, 1000);
+  protected readonly audio = new AudioEngine();
+  protected readonly effects: Effects;
+  protected readonly humanoids: HumanoidViews;
   private readonly loop: FixedLoop;
-  private readonly audio = new AudioEngine();
   private readonly materials = new MaterialLibrary(MATERIALS);
   private readonly mapGroup: THREE.Group;
   private readonly env: EnvironmentView;
   private readonly viewmodel = new Viewmodel();
-  private readonly effects: Effects;
-  private readonly dummies: DummyViews;
-  private prev: Snapshot;
-  private cur: Snapshot;
-  private prevDummies = new Map<string, { x: number; y: number; z: number }>();
+  private prev: Snapshot | null = null;
+  private cur: Snapshot | null = null;
+  /** Visual-only offset that hides small prediction corrections by blending them out over a few frames. */
+  protected correction = new THREE.Vector3();
   private smoothEye = 1.62;
   private smoothY = 0;
   private lastYaw = 0;
@@ -73,15 +65,11 @@ export class GameSession {
   private unsubscribe: (() => void)[] = [];
   private readonly tmp = new THREE.Vector3();
 
-  constructor(container: HTMLElement, mapId = 'test_range') {
-    const parsed = parseMap(BUILTIN_MAPS[mapId], {
-      knownPrefabs: new Set(PREFABS.keys()),
-      knownMaterials: new Set(MATERIALS.keys()),
-    });
-    if (!parsed.ok) throw new Error(`Map ${mapId} is invalid:\n${parsed.errors.join('\n')}`);
-    this.world = createWorld({ map: parsed.map, content: SIM_CONTENT, seed: 1337 });
-    this.player = spawnPlayer(this.world, LOCAL_ID, HORNET_AR.id);
-
+  constructor(
+    container: HTMLElement,
+    protected readonly map: MapData,
+    tickRate: number,
+  ) {
     this.renderer = new PixelRenderer(container);
     this.renderer.onResize = (w, h) => {
       this.camera.aspect = w / h;
@@ -89,29 +77,29 @@ export class GameSession {
       this.viewmodel.setAspect(w / h);
     };
     this.renderer.resize();
-
-    this.mapGroup = buildMapGroup(parsed.map, PREFABS, this.materials);
+    this.mapGroup = buildMapGroup(map, PREFABS, this.materials);
     this.scene.add(this.mapGroup);
     this.env = new EnvironmentView(this.scene);
     this.effects = new Effects(this.scene);
-    this.dummies = new DummyViews(this.scene);
+    this.humanoids = new HumanoidViews(this.scene);
     this.scene.add(this.camera);
 
-    const settings = useSettings.getState();
     this.input = new InputController(this.renderer.canvas, {
       getSensitivity: () => useSettings.getState().sensitivity,
       getInvertY: () => useSettings.getState().invertY,
       onLockChange: (locked) => patchHud({ pointerLocked: locked }),
     });
-    this.input.setView(this.player.yaw, this.player.pitch);
-    this.applySettings(settings);
+    this.applySettings(useSettings.getState());
     this.unsubscribe.push(useSettings.subscribe((s) => this.applySettings(s)));
+    this.loop = new FixedLoop(tickRate, () => this.tick(), (a, dt) => this.frame(a, dt));
+  }
 
+  /** Call at the end of a subclass constructor, once `player` exists. */
+  protected ready(): void {
+    this.input.setView(this.player.yaw, this.player.pitch);
     this.cur = this.snapshot();
     this.prev = this.snapshot();
     this.smoothY = this.player.pos.y;
-    this.loop = new FixedLoop(this.world.tickRate, () => this.tick(), (a, dt) => this.frame(a, dt));
-
     const def = WEAPONS.get(this.player.weapon.defId)!;
     useHud.setState({
       health: this.player.health,
@@ -124,6 +112,7 @@ export class GameSession {
       reserve: this.player.weapon.reserve,
       reload: null,
       killFeed: [],
+      match: null,
     });
   }
 
@@ -146,18 +135,38 @@ export class GameSession {
     this.materials.dispose();
     this.env.dispose();
     this.effects.dispose();
-    this.dummies.dispose();
+    this.humanoids.dispose();
     this.viewmodel.dispose();
     this.renderer.dispose();
+  }
+
+  /** Advance one fixed tick with this input; return the events to present. */
+  protected abstract step(input: PlayerInput): SimEvent[];
+  /** Characters to draw this frame (other players or practice targets), already interpolated. */
+  protected abstract humanoidStates(alpha: number): HumanoidState[];
+  /** Display name and relation for kill feed entries. */
+  protected abstract describe(id: string): { name: string; side: Side };
+
+  private tick(): void {
+    const wasAlive = this.player.alive;
+    const events = this.step(this.input.sample());
+    this.prev = this.cur;
+    this.cur = this.snapshot();
+    if (!wasAlive && this.player.alive) {
+      this.input.setView(this.player.yaw, this.player.pitch);
+      this.prev = this.cur;
+      this.correction.set(0, 0, 0);
+    }
+    for (const e of events) this.present(e);
+    this.syncHud();
   }
 
   private applySettings(s: ReturnType<typeof useSettings.getState>): void {
     this.renderer.setPixelSize(s.pixelSize);
     this.audio.setVolume(s.volume);
     this.applyFov();
-    const map = this.world.map;
-    const preset = s.atmosphere === 'map' ? map.environment.preset : s.atmosphere;
-    const overrides = s.atmosphere === 'map' ? map.environment.overrides : {};
+    const preset = s.atmosphere === 'map' ? this.map.environment.preset : s.atmosphere;
+    const overrides = s.atmosphere === 'map' ? this.map.environment.overrides : {};
     this.env.apply(resolveEnvironment(preset, overrides));
   }
 
@@ -178,45 +187,38 @@ export class GameSession {
     };
   }
 
-  private tick(): void {
-    this.prev = this.cur;
-    this.prevDummies.clear();
-    for (const d of this.world.dummies) this.prevDummies.set(d.id, { ...d.pos });
-
-    const input = this.input.sample();
-    const wasAlive = this.player.alive;
-    const events = stepWorld(this.world, new Map([[LOCAL_ID, input]]));
-    if (!wasAlive && this.player.alive) this.input.setView(this.player.yaw, this.player.pitch);
-    this.cur = this.snapshot();
-    for (const e of events) this.handleEvent(e);
-    this.syncHud();
-  }
-
-  private handleEvent(e: SimEvent): void {
+  /** Turns one simulation event into sound, effects and HUD changes. */
+  protected present(e: SimEvent): void {
+    const me = this.player.id;
     switch (e.type) {
       case 'shot': {
-        if (e.shooterId !== LOCAL_ID) break;
-        this.viewmodel.onShot();
-        this.audio.gunshot();
         const end = new THREE.Vector3(e.end.x, e.end.y, e.end.z);
-        this.effects.tracer(this.muzzleWorld(), end);
+        if (e.shooterId === me) {
+          this.viewmodel.onShot();
+          this.audio.gunshot();
+          this.effects.tracer(this.muzzleWorld(), end);
+        } else {
+          this.audio.gunshot({ x: e.origin.x, z: e.origin.z });
+          const from = new THREE.Vector3(e.origin.x, e.origin.y - 0.15, e.origin.z);
+          this.effects.tracer(from.lerp(end, 0.02), end);
+        }
         if (e.hit === 'world') {
           this.effects.impact(end, e.normal ? new THREE.Vector3(e.normal.x, e.normal.y, e.normal.z) : null);
         }
         break;
       }
       case 'hit': {
-        if (e.shooterId !== LOCAL_ID) break;
+        this.humanoids.hit(e.targetId);
+        if (e.shooterId !== me) break;
         const kind = e.killed ? 'kill' : e.zone === 'head' ? 'head' : 'hit';
         useHud.setState((s) => ({ hitMarker: { seq: s.hitMarker.seq + 1, kind } }));
         this.audio.hit(kind);
-        this.dummies.hit(e.targetId);
-        const d = this.world.dummies.find((x) => x.id === e.targetId);
-        if (d) this.effects.impact(new THREE.Vector3(d.pos.x, d.pos.y + (e.zone === 'head' ? 1.64 : 1.1), d.pos.z), null, '#ff6b4a', 4);
-        if (e.killed) {
+        if (e.targetKind === 'dummy' && e.killed) {
           pushKill({
             killer: 'You',
+            killerSide: 'self',
             victim: 'Training dummy',
+            victimSide: 'enemy',
             weapon: WEAPONS.get(this.player.weapon.defId)?.name ?? '',
             headshot: e.zone === 'head',
           });
@@ -224,36 +226,61 @@ export class GameSession {
         break;
       }
       case 'dryFire':
-        this.audio.dryFire();
+        if (e.playerId === me) this.audio.dryFire();
         break;
       case 'reloadStart':
+        if (e.playerId !== me) break;
         this.audio.reload(e.duration);
         useHud.setState({ reload: { start: performance.now(), duration: e.duration * 1000 } });
         break;
       case 'reloadEnd':
-        useHud.setState({ reload: null });
+        if (e.playerId === me) useHud.setState({ reload: null });
         break;
       case 'footstep':
-        this.audio.footstep();
+        this.audio.footstep(e.playerId === me ? undefined : { x: e.pos.x, z: e.pos.z });
         break;
       case 'jump':
-        this.audio.jump();
+        if (e.playerId === me) this.audio.jump();
         break;
       case 'land':
-        this.audio.land(e.speed);
+        if (e.playerId === me) this.audio.land(e.speed);
         break;
       case 'damage':
-        if (e.playerId === LOCAL_ID) {
+        if (e.playerId === me) {
           this.audio.hurt();
           useHud.setState((s) => ({ damageFlash: s.damageFlash + 1 }));
         }
         break;
-      case 'death':
-        if (e.playerId === LOCAL_ID) {
-          const cause = e.cause === 'fall' ? 'Fall damage' : e.cause === 'out_of_bounds' ? 'Fell out of the map' : 'Eliminated';
-          useHud.setState({ deathCause: cause, reload: null, respawnAt: performance.now() + this.player.respawnTimer * 1000 });
+      case 'death': {
+        if (e.playerId === me) {
+          const cause =
+            e.cause === 'fall'
+              ? 'Fall damage'
+              : e.cause === 'out_of_bounds'
+                ? 'Fell out of the map'
+                : e.killerId
+                  ? `Eliminated by ${this.describe(e.killerId).name}`
+                  : 'Eliminated';
+          useHud.setState({
+            deathCause: cause,
+            reload: null,
+            respawnAt: performance.now() + this.world.rules.respawnSeconds * 1000,
+          });
+        }
+        if (e.cause === 'weapon' && e.killerId) {
+          const killer = this.describe(e.killerId);
+          const victim = this.describe(e.playerId);
+          pushKill({
+            killer: killer.name,
+            killerSide: killer.side,
+            victim: victim.name,
+            victimSide: victim.side,
+            weapon: WEAPONS.get(this.player.weapon.defId)?.name ?? '',
+            headshot: e.headshot,
+          });
         }
         break;
+      }
       case 'respawn':
         break;
     }
@@ -271,19 +298,19 @@ export class GameSession {
   }
 
   private muzzleWorld(): THREE.Vector3 {
-    this.viewmodel.muzzleNdc(this.tmp);
-    // Re-project the viewmodel muzzle through the world camera at a short distance.
+    const ndc = this.viewmodel.muzzleNdc(new THREE.Vector3());
     this.camera.updateMatrixWorld();
-    const ndc = this.tmp.clone();
     ndc.z = 0.5;
     const p = ndc.unproject(this.camera);
     const dir = p.sub(this.camera.position).normalize();
     return this.camera.position.clone().addScaledVector(dir, 0.6);
   }
 
-  private frame(alpha: number, dt: number): void {
+  protected frame(alpha: number, dt: number): void {
     const p = this.player;
-    const pos = this.tmp.copy(this.prev.pos).lerp(this.cur.pos, alpha);
+    if (!this.prev || !this.cur) return;
+    this.correction.multiplyScalar(Math.exp(-dt * 12));
+    const pos = this.tmp.copy(this.prev.pos).lerp(this.cur.pos, alpha).add(this.correction);
 
     // Smooth stair steps and crouch transitions so the camera never snaps.
     const stepUp = pos.y - this.smoothY;
@@ -296,6 +323,7 @@ export class GameSession {
     this.camera.position.set(pos.x, this.smoothY + this.smoothEye, pos.z);
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.set(this.input.pitch + recoilPitch * DEG, this.input.yaw - recoilYaw * DEG, 0);
+    this.audio.setListener(pos.x, pos.z, this.input.yaw);
 
     const def = WEAPONS.get(p.weapon.defId)!;
     const reloading = p.weapon.reloadTimer > 0;
@@ -312,7 +340,7 @@ export class GameSession {
     this.lastYaw = this.input.yaw;
     this.lastPitch = this.input.pitch;
 
-    this.dummies.update(this.prevDummies, this.world.dummies, alpha, dt);
+    this.humanoids.update(this.humanoidStates(alpha), dt);
     this.effects.update(dt);
     this.env.follow(this.camera);
     this.renderer.render(this.scene, this.camera, { scene: this.viewmodel.scene, camera: this.viewmodel.camera });

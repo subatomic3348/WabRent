@@ -11,17 +11,20 @@ export function TitleScreen() {
         <h1 className="logo">
           PIXEL<span>STRIKE</span>
         </h1>
-        <p className="tagline">Tactical pixel shooter · Milestone 1 build</p>
+        <p className="tagline">Tactical pixel shooter · Phase 2 build</p>
         <nav className="menu">
-          <button className="btn btn-primary" onClick={() => setScreen('game')}>
-            Play test range
+          <button className="btn btn-primary" onClick={() => setScreen('online')}>
+            Play online
+          </button>
+          <button className="btn" onClick={() => setScreen('practice')}>
+            Practice range
           </button>
           <button className="btn" onClick={() => setSettingsOpen(true)}>
             Settings
           </button>
         </nav>
         {error && <pre className="error-box">{error}</pre>}
-        <p className="footnote">Multiplayer, rounds, agents and the map creator arrive in later milestones.</p>
+        <p className="footnote">Online: Team Deathmatch in private rooms. Rounds, agents and the map creator arrive in later phases.</p>
       </div>
     </div>
   );

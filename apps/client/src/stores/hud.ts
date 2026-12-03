@@ -1,9 +1,14 @@
 import { create } from 'zustand';
+import type { PlayerStats, TeamId } from '@pixelstrike/sim';
+
+export type Side = 'self' | 'ally' | 'enemy';
 
 export interface KillFeedEntry {
   id: number;
   killer: string;
+  killerSide: Side;
   victim: string;
+  victimSide: Side;
   weapon: string;
   headshot: boolean;
 }
@@ -26,6 +31,18 @@ export interface HudState {
   killFeed: KillFeedEntry[];
   fps: number;
   pointerLocked: boolean;
+  /** Online match status; null in practice. */
+  match: MatchHud | null;
+}
+
+export interface MatchHud {
+  myTeam: TeamId;
+  scores: Record<TeamId, number>;
+  scoreLimit: number;
+  secondsLeft: number;
+  phase: 'live' | 'ended';
+  winner: TeamId | 'draw' | null;
+  stats: Record<string, PlayerStats>;
 }
 
 /**
@@ -49,6 +66,7 @@ export const useHud = create<HudState>()(() => ({
   killFeed: [],
   fps: 0,
   pointerLocked: false,
+  match: null,
 }));
 
 /** Shallow patch that skips the store update entirely when nothing changed. */

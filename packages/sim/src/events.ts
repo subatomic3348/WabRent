@@ -22,5 +22,5 @@ export type SimEvent =
   | { type: 'jump'; playerId: string }
   | { type: 'land'; playerId: string; speed: number }
   | { type: 'damage'; playerId: string; amount: number; cause: DeathCause }
-  | { type: 'death'; playerId: string; cause: DeathCause }
+  | { type: 'death'; playerId: string; cause: DeathCause; killerId: string | null; headshot: boolean }
   | { type: 'respawn'; entityId: string; kind: 'dummy' | 'player' };

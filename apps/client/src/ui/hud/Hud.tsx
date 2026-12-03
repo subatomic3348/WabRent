@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { removeKill, useHud, type KillFeedEntry } from '../../stores/hud';
 import { useSettings } from '../../stores/settings';
 import { Crosshair } from './Crosshair';
+import { MatchEnd, Scoreboard, TeamScore } from './MatchHud';
+import { useNet } from '../../net/client';
 
 function Health() {
   const health = useHud((s) => s.health);
@@ -81,10 +83,10 @@ function FeedItem({ entry }: { entry: KillFeedEntry }) {
   }, [entry.id]);
   return (
     <li>
-      <b className="ally">{entry.killer}</b>
+      <b className={entry.killerSide}>{entry.killer}</b>
       <span className="feed-weapon">[{entry.weapon}]</span>
       {entry.headshot && <span className="feed-head">HEADSHOT</span>}
-      <b className="enemy">{entry.victim}</b>
+      <b className={entry.victimSide}>{entry.victim}</b>
     </li>
   );
 }
@@ -126,16 +128,26 @@ function DeathBanner() {
   );
 }
 
-function Fps() {
+function Fps({ online }: { online: boolean }) {
   const show = useSettings((s) => s.showFps);
   const fps = useHud((s) => s.fps);
-  if (!show) return null;
-  return <div className="fps">{fps} FPS</div>;
+  const rtt = useNet((s) => s.rtt);
+  const status = useNet((s) => s.status);
+  return (
+    <div className="fps">
+      {show && <span>{fps} FPS</span>}
+      {online && show && <span> · {rtt} ms</span>}
+      {online && status === 'reconnecting' && <span className="warn"> · connection lost, reconnecting…</span>}
+    </div>
+  );
 }
 
-export function Hud() {
+export function Hud({ online = false }: { online?: boolean }) {
   return (
     <div className="hud">
+      {online && <TeamScore />}
+      {online && <Scoreboard />}
+      {online && <MatchEnd />}
       <div className="hud-center">
         <Crosshair />
         <HitMarker />
@@ -143,7 +155,7 @@ export function Hud() {
       <KillFeed />
       <Health />
       <Ammo />
-      <Fps />
+      <Fps online={online} />
       <DamageFlash />
       <DeathBanner />
     </div>

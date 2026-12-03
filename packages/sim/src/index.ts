@@ -16,3 +16,4 @@ export * from './entities/dummy';
 export * from './events';
 export * from './input';
 export * from './world';
+export * from './match/tdm';

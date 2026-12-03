@@ -5,7 +5,7 @@
     "id": "test_range",
     "name": "Test Range",
     "author": "PIXELSTRIKE",
-    "modes": ["practice"],
+    "modes": ["practice", "tdm"],
     "gridSize": 0.25
   },
   "materials": ["floor_tiles", "concrete_wall", "brick_red", "metal_grate", "hazard", "steel_panel"],
@@ -45,6 +45,12 @@
   ],
   "markers": [
     { "type": "spawn", "id": "spawn_1", "team": "any", "pos": [0, 0, 13], "yaw": 0 },
+    { "type": "spawn", "id": "spawn_attack_1", "team": "attack", "pos": [-3, 0, 13.5], "yaw": 0 },
+    { "type": "spawn", "id": "spawn_attack_2", "team": "attack", "pos": [3, 0, 13.5], "yaw": 0 },
+    { "type": "spawn", "id": "spawn_attack_3", "team": "attack", "pos": [-8, 0, 13], "yaw": 0 },
+    { "type": "spawn", "id": "spawn_defend_1", "team": "defend", "pos": [-6, 0, -14.5], "yaw": 180 },
+    { "type": "spawn", "id": "spawn_defend_2", "team": "defend", "pos": [6, 0, -14.5], "yaw": 180 },
+    { "type": "spawn", "id": "spawn_defend_3", "team": "defend", "pos": [15, 2, -2], "yaw": 180 },
     { "type": "dummy", "id": "dummy_left", "pos": [-6, 0, -12], "yaw": 180 },
     { "type": "dummy", "id": "dummy_center", "pos": [0, 0, -13.5], "yaw": 180 },
     { "type": "dummy", "id": "dummy_strafe", "pos": [6, 0, -11], "yaw": 180, "motion": "strafe", "strafeWidth": 4 },

@@ -106,9 +106,13 @@ function fireShot(world: SimWorld, p: PlayerState, def: WeaponDef): void {
     }
   }
   for (const other of world.players) {
-    if (other === p || !other.alive) continue;
-    const h = other.crouching ? world.movement.crouchHeight : world.movement.standHeight;
-    for (const hb of humanoidHitboxes(other.pos, h)) {
+    if (other === p) continue;
+    if (!world.rules.friendlyFire && other.team === p.team) continue;
+    // On the server, targets are rewound to where the shooter saw them (lag compensation).
+    const seen = world.lagCompensation ? world.lagCompensation(p, other) : { pos: other.pos, crouching: other.crouching, alive: other.alive };
+    if (!seen || !seen.alive || !other.alive) continue;
+    const h = seen.crouching ? world.movement.crouchHeight : world.movement.standHeight;
+    for (const hb of humanoidHitboxes(seen.pos, h)) {
       const hit = rayAABB(origin, dir, maxT, hb.box);
       if (hit) {
         maxT = hit.t;
@@ -134,6 +138,7 @@ function fireShot(world: SimWorld, p: PlayerState, def: WeaponDef): void {
     } else {
       const o = world.players.find((x) => x.id === target.id)!;
       o.health -= damage;
+      o.lastDamage = { by: p.id, zone: target.zone };
       world.events.push({ type: 'damage', playerId: o.id, amount: damage, cause: 'weapon' });
       killed = o.health <= 0;
     }

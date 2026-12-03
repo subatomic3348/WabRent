@@ -1,20 +1,24 @@
 import { create } from 'zustand';
-import type { GameSession } from '../game/session';
+import type { BaseSession } from '../game/base-session';
+
+export type Screen = 'title' | 'practice' | 'online';
 
 interface UiState {
-  screen: 'title' | 'game';
+  screen: Screen;
   settingsOpen: boolean;
-  session: GameSession | null;
+  scoreboardOpen: boolean;
+  session: BaseSession | null;
   error: string | null;
-  setScreen: (screen: UiState['screen']) => void;
+  setScreen: (screen: Screen) => void;
   setSettingsOpen: (open: boolean) => void;
-  setSession: (session: GameSession | null) => void;
+  setSession: (session: BaseSession | null) => void;
   setError: (error: string | null) => void;
 }
 
 export const useUi = create<UiState>()((set) => ({
   screen: 'title',
   settingsOpen: false,
+  scoreboardOpen: false,
   session: null,
   error: null,
   setScreen: (screen) => set({ screen }),

@@ -21,6 +21,7 @@ export interface Settings {
   volume: number;
   showFps: boolean;
   atmosphere: string;
+  playerName: string;
   crosshair: CrosshairSettings;
 }
 
@@ -32,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   volume: 0.7,
   showFps: true,
   atmosphere: 'map',
+  playerName: '',
   crosshair: { color: '#3ee6c4', size: 6, gap: 3, thickness: 2, dot: false, outline: true },
 };
 
@@ -47,7 +49,7 @@ export const useSettings = create<SettingsStore>()(
       ...DEFAULT_SETTINGS,
       set: (patch) => set(patch),
       setCrosshair: (patch) => set((s) => ({ crosshair: { ...s.crosshair, ...patch } })),
-      reset: () => set({ ...DEFAULT_SETTINGS }),
+      reset: () => set((s) => ({ ...DEFAULT_SETTINGS, playerName: s.playerName })),
     }),
     { name: 'pixelstrike.settings', version: 1 },
   ),

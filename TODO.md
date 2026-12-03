@@ -26,16 +26,24 @@ Roadmap and reasoning: see the plan document (architecture and roadmap). Phases 
 - [x] Unit tests for movement, collision, combat, map validation, determinism, content
 - [ ] Measure FPS on a real integrated-graphics laptop (needs a human with the hardware)
 
-## Next: Phase 2, netcode core
+## Phase 2: netcode core
 
-- [ ] `apps/server`: Node + `ws`, rooms with join codes
-- [ ] `packages/protocol`: input, snapshot and event messages (JSON first, binary later)
-- [ ] Server-authoritative tick running `packages/sim`
-- [ ] Client prediction and reconciliation for the local player
-- [ ] Interpolation for remote players
-- [ ] Lag-compensated hitscan (hitbox history, rewind capped at ~200 ms)
-- [ ] Team Deathmatch with respawns; disconnect and rejoin grace period
-- [ ] Latency and packet-loss simulation plus a debug overlay
+- [x] `apps/server`: Node + `ws`, rooms with five-letter join codes, invite links, host, max players
+- [x] `packages/protocol`: hello/resume, rooms, input, snapshot and event messages (JSON), Zod validation, rate limit
+- [x] Server-authoritative 60 Hz tick running `packages/sim`; 30 Hz snapshots with full state for your own player
+- [x] Client prediction and reconciliation (rewind to server state, replay unacknowledged inputs, smooth small errors)
+- [x] Interpolation for remote players (100 ms behind, server clock estimate)
+- [x] Lag-compensated hitscan (64-tick hitbox history, rewind capped at 200 ms)
+- [x] Teams, friendly fire off, spawn selection away from enemies
+- [x] Team Deathmatch: kills, deaths, headshots, score and time limits, match end, return to lobby
+- [x] Disconnect handling: 60 s grace period, automatic reconnect and resume
+- [x] Lobby, team switch, host settings, score bar, Tab scoreboard, ping, kill feed with names
+- [x] Simulated latency (`FAKE_LAG_MS`)
+- [x] Integration tests with real WebSocket clients
+- [ ] Debug overlay that draws the server position next to the predicted one
+- [ ] Packet-loss simulation (needs an unreliable transport to be meaningful)
+- [ ] Binary snapshot encoding and delta compression (JSON is fine at 10 players)
+- [ ] Measure with players on different machines and real internet latency
 
 ## Later (from the plan)
 
@@ -47,6 +55,12 @@ Roadmap and reasoning: see the plan document (architecture and roadmap). Phases 
 - [ ] Phase 7: accounts, persistence, map sharing, match history, audio and animation pass, matchmaking
 
 ## Known limitations and tech debt
+
+- Snapshots are full JSON (no delta compression yet); about 2-4 KB each at 10 players and 30 Hz.
+- All rooms run in one Node process; no regional servers or matchmaking yet.
+- Resume tokens are kept in memory for the life of the server process.
+- Enemy positions are always sent (no interest management yet), so wallhacks are possible.
+- Client prediction replays recoil exactly, but the random sway after the 20th shot can differ slightly from the server.
 
 - Collision queries are brute force over all solids; fine for a few hundred, add a grid broadphase before large maps.
 - Hitboxes are axis-aligned and ignore facing.
