@@ -12,18 +12,22 @@ Requirements: Node.js 22+ and pnpm 10 (`corepack enable` installs the pinned pnp
 
 ```bash
 pnpm install
-pnpm dev          # game server on :8787 + client on http://localhost:5173
+pnpm dev          # game server on :8420 + client on http://localhost:5420
 pnpm test         # simulation, content and multiplayer tests (Vitest)
 pnpm typecheck    # strict TypeScript across all packages
-pnpm start        # production: builds the client, then one server serves the page and the game on :8787
+pnpm start        # production: builds the client, then one server serves the page and the game on :8420
 ```
 
-**Play online:** open http://localhost:5173, click **Play online**, enter a name and **Create private room**. Share the
+**Ports:** the client runs on **5420** and the game server on **8420**, chosen to stay clear of other projects on the
+usual 5173/8080. If either is taken, the dev server stops with an error instead of quietly switching ports. Pick others
+with `CLIENT_PORT=6420 SERVER_PORT=9420 pnpm dev`.
+
+**Play online:** open http://localhost:5420, click **Play online**, enter a name and **Create private room**. Share the
 five-letter code or the invite link; others choose **Join room**. The host presses **Start match**. To try it alone,
 open a second browser window (or a private window) and join your own room.
 
 Other machines on your network can join if you run `pnpm dev:server` and `pnpm dev:client -- --host`, then open
-`http://<your-ip>:5173`. For testing under bad network conditions, start the server with `FAKE_LAG_MS=150 pnpm dev:server`.
+`http://<your-ip>:5420`. For testing under bad network conditions, start the server with `FAKE_LAG_MS=150 pnpm dev:server`.
 
 **Practice range:** click **Practice range**, then **Resume** if the mouse is not captured. Esc releases the mouse and
 opens the pause menu.
