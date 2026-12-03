@@ -1,0 +1,16 @@
+{
+  "name": "@pixelstrike/content",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Game data: weapons, prefabs, materials, environment presets and built-in maps. No logic.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@pixelstrike/sim": "workspace:*"
+  }
+}
