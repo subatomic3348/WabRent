@@ -11,6 +11,10 @@ export const BINDINGS = {
   sprint: ['ShiftLeft', 'ShiftRight'],
   walk: ['AltLeft', 'KeyX'],
   reload: ['KeyR'],
+  use: ['KeyE'],
+  slot1: ['Digit1'],
+  slot2: ['Digit2'],
+  buyMenu: ['KeyB'],
 } as const;
 
 type Action = keyof typeof BINDINGS;
@@ -23,6 +27,8 @@ export interface InputOptions {
   getSensitivity: () => number;
   getInvertY: () => boolean;
   onLockChange: (locked: boolean) => void;
+  /** Buy menu key pressed (handled outside the sim). */
+  onBuyMenu?: () => void;
 }
 
 /**
@@ -35,7 +41,9 @@ export class InputController {
   locked = false;
   private held = new Set<Action>();
   private fireHeld = false;
-  private latched = { jump: false, fire: false, reload: false };
+  private aimHeld = false;
+  private latched = { jump: false, fire: false, reload: false, use: false };
+  private slot: 0 | 1 | 2 = 0;
 
   constructor(
     private readonly target: HTMLElement,
@@ -45,6 +53,7 @@ export class InputController {
     document.addEventListener('mousemove', this.onMouseMove);
     document.addEventListener('mousedown', this.onMouseDown);
     document.addEventListener('mouseup', this.onMouseUp);
+    document.addEventListener('contextmenu', this.onContextMenu);
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.releaseAll);
@@ -81,7 +90,11 @@ export class InputController {
     input.walk = h.has('walk');
     input.fire = this.fireHeld || this.latched.fire;
     input.reload = h.has('reload') || this.latched.reload;
-    this.latched = { jump: false, fire: false, reload: false };
+    input.aim = this.aimHeld;
+    input.use = h.has('use') || this.latched.use;
+    input.slot = this.slot;
+    this.latched = { jump: false, fire: false, reload: false, use: false };
+    this.slot = 0;
     return input;
   }
 
@@ -90,6 +103,7 @@ export class InputController {
     document.removeEventListener('mousemove', this.onMouseMove);
     document.removeEventListener('mousedown', this.onMouseDown);
     document.removeEventListener('mouseup', this.onMouseUp);
+    document.removeEventListener('contextmenu', this.onContextMenu);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.releaseAll);
@@ -111,13 +125,23 @@ export class InputController {
   };
 
   private onMouseDown = (e: MouseEvent) => {
-    if (!this.locked || e.button !== 0) return;
+    if (!this.locked) return;
+    if (e.button === 2) {
+      this.aimHeld = true;
+      return;
+    }
+    if (e.button !== 0) return;
     this.fireHeld = true;
     this.latched.fire = true;
   };
 
   private onMouseUp = (e: MouseEvent) => {
     if (e.button === 0) this.fireHeld = false;
+    if (e.button === 2) this.aimHeld = false;
+  };
+
+  private onContextMenu = (e: MouseEvent) => {
+    if (this.locked) e.preventDefault();
   };
 
   private onKeyDown = (e: KeyboardEvent) => {
@@ -126,9 +150,16 @@ export class InputController {
     if (!action) return;
     e.preventDefault();
     if (e.repeat) return;
+    if (action === 'buyMenu') {
+      this.opts.onBuyMenu?.();
+      return;
+    }
+    if (action === 'slot1') this.slot = 1;
+    if (action === 'slot2') this.slot = 2;
     this.held.add(action);
     if (action === 'jump') this.latched.jump = true;
     if (action === 'reload') this.latched.reload = true;
+    if (action === 'use') this.latched.use = true;
   };
 
   private onKeyUp = (e: KeyboardEvent) => {
@@ -139,5 +170,6 @@ export class InputController {
   private releaseAll = () => {
     this.held.clear();
     this.fireHeld = false;
+    this.aimHeld = false;
   };
 }

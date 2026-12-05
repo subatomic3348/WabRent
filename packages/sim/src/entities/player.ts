@@ -20,7 +20,18 @@ export interface PlayerState {
   maxHealth: number;
   alive: boolean;
   respawnTimer: number;
+  /** Armour points. Each hit takes half its damage from armour until it runs out. */
+  armor: number;
+  /** The weapon in hand. */
   weapon: WeaponState;
+  /** The other slot (primary or secondary), if any. */
+  holstered: WeaponState | null;
+  /** True while holding aim with a scoped weapon. */
+  scoped: boolean;
+  /** Bomb mode: this player carries the bomb. */
+  hasBomb: boolean;
+  /** Bomb mode: planting or defusing in progress (movement is locked). */
+  action: { kind: 'plant' | 'defuse'; timer: number; duration: number } | null;
   /** Who last damaged this player and where, for kill credit. Cleared on respawn. */
   lastDamage: { by: string; zone: 'head' | 'body' | 'legs' } | null;
 }
@@ -42,7 +53,21 @@ export function createPlayer(id: string, pos: Vec3, yaw: number, weapon: WeaponD
     maxHealth: 100,
     alive: true,
     respawnTimer: 0,
+    armor: 0,
     weapon: createWeaponState(weapon),
+    holstered: null,
+    scoped: false,
+    hasBomb: false,
+    action: null,
     lastDamage: null,
   };
+}
+
+/** Armour soaks up half of each hit until it runs out. Returns the health actually lost. */
+export function applyDamage(p: PlayerState, amount: number): number {
+  const absorbed = Math.min(p.armor, Math.floor(amount / 2));
+  p.armor -= absorbed;
+  const taken = amount - absorbed;
+  p.health -= taken;
+  return taken;
 }

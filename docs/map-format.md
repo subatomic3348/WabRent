@@ -15,6 +15,10 @@ the game rebuilds collision and meshes from this data on every load, so every ma
 
 Coordinates are metres, +Y is up, yaw 0 faces -Z.
 
+Bombsite markers describe a volume: `pos` is the centre of its floor area and `size` is `[width, height, length]`
+extending upwards from it. A player can plant while standing inside it. Bomb maps should give each team at least as
+many spawns as players per team (5); extra players share spawns.
+
 Validation rejects: schema errors (with a path such as `brushes.3.size`), duplicate ids, material indices out of range,
 unknown materials or prefabs, stair steps taller than 0.45 m, maps with no spawn, and bomb maps without two sites and
 both team spawns. Limits: 5000 brushes, 5000 props, 512 markers, coordinates within ±1024 m.

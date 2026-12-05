@@ -45,10 +45,35 @@ Roadmap and reasoning: see the plan document (architecture and roadmap). Phases 
 - [ ] Binary snapshot encoding and delta compression (JSON is fine at 10 players)
 - [ ] Measure with players on different machines and real internet latency
 
+## Phase 3A: tactical rounds
+
+- [x] Hosting: Dockerfile (one container, page + `/ws` on `$PORT`), `render.yaml`, `fly.toml`, `docs/deploy.md`
+- [x] Five weapon classes: Pike sidearm, Wasp SMG, Ram shotgun (pellets), Hornet AR, Kestrel sniper (scope)
+- [x] Weapon slots, switching with draw time, per-class viewmodels and gunshot sounds
+- [x] Armour (absorbs half of each hit) and the shop, validated in the sim on the authority
+- [x] Bomb mode: buy phase freeze, live round, plant (4 s on a site), fuse (40 s), defuse (7 s), explosion damage
+- [x] Bomb carry, drop on death or disconnect, pickup; carrier hidden from defenders
+- [x] Win conditions (elimination, time, detonation, defuse), first to N rounds, half-time side swap
+- [x] Economy: start, win, loss streak bonus, kill and plant rewards, cap; enemy credits hidden
+- [x] One life per round, late joiners wait for the next round, spectate teammates
+- [x] Round HUD, banners, buy menu, scope overlay, plant/defuse bar, bomb model, site letters, scoreboard credits
+- [x] Lobby: mode, map and rounds-to-win settings
+- [x] Saltworks bomb map with walkability tests
+- [x] Solo bomb drill offline; practice range buy menu (all free)
+- [x] Tests: bomb rules (10), shop and map routes, bomb mode over real WebSockets
+
+## Phase 3B: next
+
+- [ ] Second original bomb map
+- [ ] Practice range tuning panel (weapon stats, dummy behaviour, show hitboxes)
+- [ ] Drop/give weapons (G), weapon pickup from the floor
+- [ ] Third-person weapon models and positional plant/defuse sounds for other players
+- [ ] Sell back items bought this round; buy-menu loadout presets
+- [ ] Overtime at 12-12 (currently the 25th round decides)
+- [ ] Minimap with site markers and teammate positions
+
 ## Later (from the plan)
 
-- [ ] Phase 3: five weapon classes, armour, economy and buy menu, rounds, attackers and defenders, bomb plant and defuse,
-      scoreboard, two original maps, practice range tuning panel
 - [ ] Phase 4: ability framework, four original characters, character select, ultimates last
 - [ ] Phase 5: map creator, object library, validation, playtest from editor, full environment editor
 - [ ] Phase 6: modular character studio
@@ -66,5 +91,8 @@ Roadmap and reasoning: see the plan document (architecture and roadmap). Phases 
 - Hitboxes are axis-aligned and ignore facing.
 - One texture per material rather than a shared atlas (draw calls are already one per material).
 - Free-rotated props use the bounding box of the rotated shape for collision.
-- Client bundle is ~250 KB gzipped in one chunk; split menus and editor later.
+- Client bundle is ~260 KB gzipped in one chunk; split menus and editor later.
+- Spectating uses interpolated teammate positions and their sent view angles; recoil and the viewmodel are not shown.
+- Plant and defuse are decided on the server only; the client shows the movement lock after the next snapshot.
+- Bomb-mode remote players always see the dropped bomb, which is intended (it is on the floor).
 - No key rebinding UI yet (bindings live in `apps/client/src/engine/input.ts`).

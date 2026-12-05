@@ -1,9 +1,19 @@
 import type { TeamId } from '@pixelstrike/sim';
 import { useState } from 'react';
+import { BUILTIN_MAPS } from '@pixelstrike/content';
+import type { GameMode } from '@pixelstrike/protocol';
 import { net, useNet } from '../../net/client';
 import { useUi } from '../../stores/ui';
 
 const TEAM_LABEL: Record<TeamId, string> = { attack: 'Attackers', defend: 'Defenders' };
+
+/** Built-in maps that support a mode, from their metadata. */
+function mapsFor(mode: GameMode): { id: string; name: string }[] {
+  return Object.entries(BUILTIN_MAPS).flatMap(([id, raw]) => {
+    const meta = (raw as { meta?: { name?: string; modes?: string[] } }).meta;
+    return meta?.modes?.includes(mode) ? [{ id, name: meta.name ?? id }] : [];
+  });
+}
 
 export function LobbyScreen() {
   const room = useNet((s) => s.room)!;
@@ -66,36 +76,77 @@ export function LobbyScreen() {
         </div>
         <div className="lobby-settings">
           <label>
-            Mode <b>Team Deathmatch</b>
-          </label>
-          <label>
-            Score limit
+            Mode
             <select
               disabled={!isHost}
-              value={room.settings.scoreLimit}
-              onChange={(e) => net.send({ t: 'updateSettings', settings: { scoreLimit: Number(e.target.value) } })}
+              value={room.settings.mode}
+              onChange={(e) => net.send({ t: 'updateSettings', settings: { mode: e.target.value as GameMode } })}
             >
-              {[5, 10, 20, 30, 50].map((n) => (
-                <option key={n} value={n}>
-                  {n} kills
+              <option value="bomb">Bomb (rounds)</option>
+              <option value="tdm">Team Deathmatch</option>
+            </select>
+          </label>
+          <label>
+            Map
+            <select
+              disabled={!isHost}
+              value={room.settings.mapId}
+              onChange={(e) => net.send({ t: 'updateSettings', settings: { mapId: e.target.value } })}
+            >
+              {mapsFor(room.settings.mode).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
                 </option>
               ))}
             </select>
           </label>
-          <label>
-            Time limit
-            <select
-              disabled={!isHost}
-              value={room.settings.timeLimitSeconds}
-              onChange={(e) => net.send({ t: 'updateSettings', settings: { timeLimitSeconds: Number(e.target.value) } })}
-            >
-              {[180, 300, 600, 900].map((n) => (
-                <option key={n} value={n}>
-                  {n / 60} min
-                </option>
-              ))}
-            </select>
-          </label>
+          {room.settings.mode === 'bomb' ? (
+            <label>
+              Rounds to win
+              <select
+                disabled={!isHost}
+                value={room.settings.roundsToWin}
+                onChange={(e) => net.send({ t: 'updateSettings', settings: { roundsToWin: Number(e.target.value) } })}
+              >
+                {[3, 5, 8, 13].map((n) => (
+                  <option key={n} value={n}>
+                    {n} {n === 13 ? '(full match)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <>
+              <label>
+                Score limit
+                <select
+                  disabled={!isHost}
+                  value={room.settings.scoreLimit}
+                  onChange={(e) => net.send({ t: 'updateSettings', settings: { scoreLimit: Number(e.target.value) } })}
+                >
+                  {[5, 10, 20, 30, 50].map((n) => (
+                    <option key={n} value={n}>
+                      {n} kills
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Time limit
+                <select
+                  disabled={!isHost}
+                  value={room.settings.timeLimitSeconds}
+                  onChange={(e) => net.send({ t: 'updateSettings', settings: { timeLimitSeconds: Number(e.target.value) } })}
+                >
+                  {[180, 300, 600, 900].map((n) => (
+                    <option key={n} value={n}>
+                      {n / 60} min
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
           <label>
             Players <b>{room.players.length} / {room.settings.maxPlayers}</b>
           </label>

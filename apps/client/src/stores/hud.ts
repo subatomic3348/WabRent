@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { PlayerStats, TeamId } from '@pixelstrike/sim';
+import type { BombState, PlayerStats, RoundEndReason, TeamId } from '@pixelstrike/sim';
 
 export type Side = 'self' | 'ally' | 'enemy';
 
@@ -13,9 +13,36 @@ export interface KillFeedEntry {
   headshot: boolean;
 }
 
+export interface LoadoutSlot {
+  slot: 1 | 2;
+  name: string;
+  active: boolean;
+}
+
+export interface Banner {
+  seq: number;
+  title: string;
+  sub: string;
+  tone: 'good' | 'bad' | 'neutral';
+}
+
 export interface HudState {
   health: number;
   maxHealth: number;
+  armor: number;
+  loadout: LoadoutSlot[];
+  scoped: boolean;
+  hasBomb: boolean;
+  /** Plant/defuse progress bar (performance.now() based), or null. */
+  action: { kind: 'plant' | 'defuse'; start: number; duration: number } | null;
+  /** Whether the buy menu can be used right now, and whether it costs money. */
+  canBuy: boolean;
+  freeBuy: boolean;
+  money: number | null;
+  banner: Banner | null;
+  /** Bomb mode: the dead wait for the next round instead of respawning. */
+  roundBased: boolean;
+  spectating: string | null;
   alive: boolean;
   deathCause: string | null;
   respawnAt: number;
@@ -35,7 +62,10 @@ export interface HudState {
   match: MatchHud | null;
 }
 
-export interface MatchHud {
+export type MatchHud = TdmHud | BombHud;
+
+export interface TdmHud {
+  mode: 'tdm';
   myTeam: TeamId;
   scores: Record<TeamId, number>;
   scoreLimit: number;
@@ -45,6 +75,23 @@ export interface MatchHud {
   stats: Record<string, PlayerStats>;
 }
 
+export interface BombHud {
+  mode: 'bomb';
+  myTeam: TeamId;
+  scores: Record<TeamId, number>;
+  roundsToWin: number;
+  round: number;
+  phase: 'buy' | 'live' | 'planted' | 'roundEnd' | 'ended';
+  secondsLeft: number;
+  bomb: BombState['state'];
+  siteLabel: string | null;
+  winner: TeamId | null;
+  lastRound: { winner: TeamId; reason: RoundEndReason } | null;
+  stats: Record<string, PlayerStats>;
+  /** Credits of your teammates (enemy credits are never sent). */
+  money: Record<string, number>;
+}
+
 /**
  * Bridge between the game loop and React. The game writes only when a value changes, so HUD
  * components re-render a handful of times per second at most, never once per frame.
@@ -52,6 +99,17 @@ export interface MatchHud {
 export const useHud = create<HudState>()(() => ({
   health: 100,
   maxHealth: 100,
+  armor: 0,
+  loadout: [],
+  scoped: false,
+  hasBomb: false,
+  action: null,
+  canBuy: true,
+  freeBuy: true,
+  money: null,
+  banner: null,
+  roundBased: false,
+  spectating: null,
   alive: true,
   deathCause: null,
   respawnAt: 0,
@@ -88,4 +146,9 @@ export function pushKill(entry: Omit<KillFeedEntry, 'id'>): void {
 
 export function removeKill(id: number): void {
   useHud.setState((s) => ({ killFeed: s.killFeed.filter((k) => k.id !== id) }));
+}
+
+let bannerSeq = 0;
+export function showBanner(title: string, sub = '', tone: Banner['tone'] = 'neutral'): void {
+  useHud.setState({ banner: { seq: ++bannerSeq, title, sub, tone } });
 }

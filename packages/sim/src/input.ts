@@ -13,6 +13,12 @@ export interface PlayerInput {
   walk: boolean;
   fire: boolean;
   reload: boolean;
+  /** Hold to scope with a scoped weapon. */
+  aim: boolean;
+  /** Hold to plant or defuse the bomb. */
+  use: boolean;
+  /** Weapon slot to switch to this tick: 1 primary, 2 secondary, 0 no change. */
+  slot: 0 | 1 | 2;
 }
 
 export const emptyInput = (yaw = 0, pitch = 0): PlayerInput => ({
@@ -26,4 +32,7 @@ export const emptyInput = (yaw = 0, pitch = 0): PlayerInput => ({
   walk: false,
   fire: false,
   reload: false,
+  aim: false,
+  use: false,
+  slot: 0,
 });

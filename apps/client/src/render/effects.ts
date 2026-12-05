@@ -25,7 +25,7 @@ export class Effects {
   private sparkIndex = 0;
 
   constructor(scene: THREE.Scene) {
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 24; i++) {
       const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
       const mat = new THREE.LineBasicMaterial({ color: '#ffe7a3', transparent: true, depthWrite: false });
       const line = new THREE.Line(geo, mat);

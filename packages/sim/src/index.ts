@@ -17,3 +17,7 @@ export * from './events';
 export * from './input';
 export * from './world';
 export * from './match/tdm';
+export * from './match/bomb';
+export * from './match/shop';
+export * from './match/spawning';
+export * from './match/match';

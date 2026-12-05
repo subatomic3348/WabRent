@@ -31,7 +31,7 @@ async function setup(opts: { fakeLagMs?: number } = {}) {
   const a = await TestClient.connect(server.port, 'Alpha');
   const b = await TestClient.connect(server.port, 'Bravo');
   clients.push(a, b);
-  a.send({ t: 'createRoom', settings: { mapId: 'arena', scoreLimit: 2 } });
+  a.send({ t: 'createRoom', settings: { mode: 'tdm', mapId: 'arena', scoreLimit: 2 } });
   const room = (await a.waitFor((m) => m.t === 'room')) as Extract<ServerMessage, { t: 'room' }>;
   b.send({ t: 'joinRoom', code: room.room.code.toLowerCase() });
   await a.waitFor((m) => m.t === 'room' && m.room.players.length === 2);
@@ -147,7 +147,7 @@ describe('multiplayer', () => {
     const { a } = await setup();
     a.sendRaw('not json');
     await a.waitFor((m) => m.t === 'error' && m.code === 'bad_message');
-    a.send({ t: 'input', seq: 1, viewTick: 0, input: { moveX: 'fast' } });
+    a.send({ t: 'input', seq: 1, viewTick: 0, input: { moveX: 'fast' } } as Record<string, unknown>);
     a.send({ t: 'joinRoom', code: '12' });
     await sleep(100);
     expect(a.messages.filter((m) => m.t === 'error').length).toBeGreaterThanOrEqual(3);

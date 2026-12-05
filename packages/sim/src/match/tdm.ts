@@ -7,7 +7,7 @@ export interface PlayerStats {
 }
 
 /** Team Deathmatch rules and score. Plain data so the server can send it in snapshots. */
-export interface MatchState {
+export interface TdmState {
   mode: 'tdm';
   phase: 'live' | 'ended';
   scores: Record<TeamId, number>;
@@ -25,7 +25,7 @@ export interface TdmSettings {
   timeLimitSeconds: number;
 }
 
-export function createTdm(settings: TdmSettings, tick: number, tickRate: number): MatchState {
+export function createTdm(settings: TdmSettings, tick: number, tickRate: number): TdmState {
   return {
     mode: 'tdm',
     phase: 'live',
@@ -39,15 +39,15 @@ export function createTdm(settings: TdmSettings, tick: number, tickRate: number)
   };
 }
 
-export function statsFor(m: MatchState, id: string): PlayerStats {
+export function statsFor(m: { stats: Record<string, PlayerStats> }, id: string): PlayerStats {
   return (m.stats[id] ??= { kills: 0, deaths: 0, headshots: 0 });
 }
 
-export function ticksLeft(m: MatchState, tick: number): number {
+export function ticksLeft(m: TdmState, tick: number): number {
   return Math.max(0, m.startTick + m.timeLimit - tick);
 }
 
-function finish(m: MatchState, tick: number): void {
+function finish(m: TdmState, tick: number): void {
   m.phase = 'ended';
   m.endTick = tick;
   const { attack, defend } = m.scores;
@@ -56,7 +56,7 @@ function finish(m: MatchState, tick: number): void {
 
 /** Credits a death. Suicides (falls) cost the victim a death but give nobody a point. */
 export function recordDeath(
-  m: MatchState,
+  m: TdmState,
   victimId: string,
   killer: { id: string; team: TeamId } | null,
   headshot: boolean,
@@ -73,6 +73,6 @@ export function recordDeath(
   }
 }
 
-export function updateMatchClock(m: MatchState, tick: number): void {
+export function updateMatchClock(m: TdmState, tick: number): void {
   if (m.phase === 'live' && ticksLeft(m, tick) === 0) finish(m, tick);
 }

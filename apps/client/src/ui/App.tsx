@@ -26,7 +26,8 @@ export function App() {
   return (
     <div className="app">
       {screen === 'title' && <TitleScreen />}
-      {screen === 'practice' && <GameView mode={{ kind: 'practice' }} />}
+      {screen === 'practice' && <GameView key="range" mode={{ kind: 'practice', practice: 'range' }} />}
+      {screen === 'drill' && <GameView key="drill" mode={{ kind: 'practice', practice: 'bomb_drill' }} />}
       {screen === 'online' && <Online />}
       {settingsOpen && <SettingsPanel />}
     </div>

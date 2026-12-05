@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { WeaponClass } from '@pixelstrike/sim';
 
 export interface ViewmodelState {
   speed: number;
@@ -7,6 +8,8 @@ export interface ViewmodelState {
   crouching: boolean;
   /** 0..1 progress through a reload, or null. */
   reload: number | null;
+  /** Hidden while looking through a scope. */
+  scoped: boolean;
   /** Current look delta this frame, for weapon sway (radians). */
   lookDx: number;
   lookDy: number;
@@ -16,6 +19,72 @@ const box = (w: number, h: number, d: number, color: string, x: number, y: numbe
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
   m.position.set(x, y, z);
   return m;
+};
+
+type Part = [w: number, h: number, d: number, color: string, x: number, y: number, z: number];
+const DARK = '#2b2f36';
+const METAL = '#4a525c';
+const ACCENT = '#3ee6c4';
+const GRIP = '#8a6a44';
+
+/** Blocky pixel models per weapon class, plus where the muzzle is (local space). */
+const MODELS: Record<WeaponClass, { parts: Part[]; muzzle: [number, number, number] }> = {
+  rifle: {
+    parts: [
+      [0.07, 0.09, 0.46, METAL, 0, 0, -0.18],
+      [0.03, 0.03, 0.2, DARK, 0, 0.035, -0.5],
+      [0.05, 0.05, 0.06, DARK, 0, 0.035, -0.6],
+      [0.05, 0.14, 0.07, DARK, 0, -0.1, -0.2],
+      [0.05, 0.11, 0.05, GRIP, 0, -0.09, -0.02],
+      [0.06, 0.08, 0.16, DARK, 0, -0.01, 0.12],
+      [0.04, 0.04, 0.1, DARK, 0, 0.07, -0.16],
+      [0.075, 0.012, 0.3, ACCENT, 0, 0.047, -0.2],
+    ],
+    muzzle: [0, 0.035, -0.62],
+  },
+  pistol: {
+    parts: [
+      [0.05, 0.06, 0.22, METAL, 0, 0.02, -0.12],
+      [0.045, 0.12, 0.05, GRIP, 0, -0.06, -0.03],
+      [0.052, 0.012, 0.18, ACCENT, 0, 0.056, -0.12],
+      [0.02, 0.02, 0.03, DARK, 0, 0.02, -0.245],
+    ],
+    muzzle: [0, 0.02, -0.26],
+  },
+  smg: {
+    parts: [
+      [0.065, 0.08, 0.32, METAL, 0, 0, -0.12],
+      [0.03, 0.03, 0.1, DARK, 0, 0.02, -0.33],
+      [0.04, 0.17, 0.05, DARK, 0, -0.12, -0.14],
+      [0.05, 0.1, 0.05, GRIP, 0, -0.08, 0],
+      [0.03, 0.03, 0.14, DARK, 0, 0.02, 0.1],
+      [0.07, 0.012, 0.2, ACCENT, 0, 0.046, -0.12],
+    ],
+    muzzle: [0, 0.02, -0.39],
+  },
+  shotgun: {
+    parts: [
+      [0.075, 0.08, 0.4, METAL, 0, 0.01, -0.2],
+      [0.045, 0.045, 0.22, DARK, 0, 0.035, -0.5],
+      [0.07, 0.06, 0.16, GRIP, 0, -0.035, -0.36],
+      [0.05, 0.11, 0.05, GRIP, 0, -0.08, -0.02],
+      [0.065, 0.09, 0.2, GRIP, 0, -0.02, 0.13],
+      [0.08, 0.012, 0.12, ACCENT, 0, 0.055, -0.1],
+    ],
+    muzzle: [0, 0.035, -0.62],
+  },
+  sniper: {
+    parts: [
+      [0.065, 0.085, 0.5, METAL, 0, 0, -0.2],
+      [0.028, 0.028, 0.34, DARK, 0, 0.03, -0.6],
+      [0.05, 0.05, 0.24, DARK, 0, 0.085, -0.18],
+      [0.06, 0.06, 0.03, ACCENT, 0, 0.085, -0.31],
+      [0.05, 0.11, 0.05, GRIP, 0, -0.09, -0.02],
+      [0.065, 0.1, 0.22, DARK, 0, -0.02, 0.14],
+      [0.02, 0.06, 0.02, METAL, 0.04, 0.02, -0.05],
+    ],
+    muzzle: [0, 0.03, -0.78],
+  },
 };
 
 /**
@@ -36,22 +105,14 @@ export class Viewmodel {
   private sprintBlend = 0;
   private sway = new THREE.Vector2();
   private readonly muzzleLocal = new THREE.Vector3(0, 0.035, -0.62);
+  private model = new THREE.Group();
+  private cls: WeaponClass | null = null;
+  /** Seconds left of the draw animation, and its length. */
+  private equipTimer = 0;
+  private equipDuration = 1;
 
   constructor() {
-    const dark = '#2b2f36';
-    const metal = '#4a525c';
-    const accent = '#3ee6c4';
-    const grip = '#8a6a44';
-    this.gun.add(
-      box(0.07, 0.09, 0.46, metal, 0, 0, -0.18),
-      box(0.03, 0.03, 0.2, dark, 0, 0.035, -0.5),
-      box(0.05, 0.05, 0.06, dark, 0, 0.035, -0.6),
-      box(0.05, 0.14, 0.07, dark, 0, -0.1, -0.2),
-      box(0.05, 0.11, 0.05, grip, 0, -0.09, -0.02),
-      box(0.06, 0.08, 0.16, dark, 0, -0.01, 0.12),
-      box(0.04, 0.04, 0.1, dark, 0, 0.07, -0.16),
-      box(0.075, 0.012, 0.3, accent, 0, 0.047, -0.2),
-    );
+    this.gun.add(this.model);
     const flashGeo = new THREE.PlaneGeometry(0.07, 0.07);
     const flashMat = new THREE.MeshBasicMaterial({
       color: '#ffd36b',
@@ -68,6 +129,7 @@ export class Viewmodel {
     this.flash.add(flash2);
     flash2.position.set(0, 0, 0);
     this.gun.add(this.flash);
+    this.setWeapon('rifle');
     this.pivot.add(this.gun);
     this.pivot.position.set(0.2, -0.19, -0.42);
     this.pivot.scale.setScalar(0.85);
@@ -81,6 +143,29 @@ export class Viewmodel {
   setAspect(aspect: number): void {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Swaps the model when the weapon class changes. */
+  setWeapon(cls: WeaponClass): void {
+    if (cls === this.cls) return;
+    this.cls = cls;
+    for (const c of [...this.model.children]) {
+      this.model.remove(c);
+      if (c instanceof THREE.Mesh) {
+        c.geometry.dispose();
+        (c.material as THREE.Material).dispose();
+      }
+    }
+    const def = MODELS[cls];
+    for (const p of def.parts) this.model.add(box(...p));
+    this.muzzleLocal.set(...def.muzzle);
+    this.flash.position.copy(this.muzzleLocal);
+  }
+
+  /** Raise the weapon into view over the draw time. */
+  onEquip(duration: number): void {
+    this.equipDuration = Math.max(0.05, duration);
+    this.equipTimer = this.equipDuration;
   }
 
   onShot(): void {
@@ -104,6 +189,10 @@ export class Viewmodel {
     const bobY = -Math.abs(Math.cos(this.bobPhase)) * 0.014 * this.bobAmount;
     let reloadDip = 0;
     if (s.reload !== null) reloadDip = Math.sin(Math.min(1, s.reload) * Math.PI);
+    this.equipTimer = Math.max(0, this.equipTimer - dt);
+    const draw = this.equipTimer / this.equipDuration;
+    reloadDip = Math.max(reloadDip, draw * draw);
+    this.pivot.visible = !s.scoped;
 
     this.gun.position.set(
       bobX + this.sway.x * 0.3 - this.sprintBlend * 0.06,

@@ -1,26 +1,39 @@
 import { useEffect, useState } from 'react';
 import type { TeamId } from '@pixelstrike/sim';
 import { useNet } from '../../net/client';
-import { useHud } from '../../stores/hud';
+import { useHud, type BombHud } from '../../stores/hud';
 
 const NAMES: Record<TeamId, string> = { attack: 'ATK', defend: 'DEF' };
 const other = (t: TeamId): TeamId => (t === 'attack' ? 'defend' : 'attack');
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
+const PHASE_LABEL: Record<BombHud['phase'], string> = {
+  buy: 'Buy phase',
+  live: '',
+  planted: 'Bomb planted',
+  roundEnd: 'Round over',
+  ended: 'Match over',
+};
+
 /** Score bar: your team always on the left in teal, the enemy on the right in red. */
 export function TeamScore() {
   const m = useHud((s) => s.match);
   if (!m) return null;
   const them = other(m.myTeam);
+  const bomb = m.mode === 'bomb';
   return (
-    <div className="team-score">
+    <div className={`team-score ${bomb && m.phase === 'planted' ? 'planted' : ''}`}>
       <span className="score ally">
         {NAMES[m.myTeam]} <b>{m.scores[m.myTeam]}</b>
       </span>
       <span className="clock">
-        {clock(m.secondsLeft)}
-        <small>first to {m.scoreLimit}</small>
+        {bomb && m.phase === 'planted' ? <span className="bomb-clock">BOMB {m.siteLabel}</span> : clock(m.secondsLeft)}
+        <small>
+          {bomb
+            ? `${PHASE_LABEL[m.phase] || `Round ${m.round}`} · first to ${m.roundsToWin}`
+            : `first to ${m.scoreLimit}`}
+        </small>
       </span>
       <span className="score enemy">
         <b>{m.scores[them]}</b> {NAMES[them]}
@@ -54,6 +67,7 @@ function Table() {
   const me = useNet((s) => s.playerId);
   if (!m || !room) return null;
   const teams: TeamId[] = [m.myTeam, other(m.myTeam)];
+  const money = m.mode === 'bomb' ? m.money : null;
   return (
     <div className="scoreboard-teams">
       {teams.map((team) => {
@@ -68,6 +82,7 @@ function Table() {
                 <th>
                   {team === 'attack' ? 'Attackers' : 'Defenders'} · {m.scores[team]}
                 </th>
+                {money && <th>Credits</th>}
                 <th>K</th>
                 <th>D</th>
                 <th>HS</th>
@@ -78,6 +93,7 @@ function Table() {
               {rows.map((r) => (
                 <tr key={r.id} className={r.id === me ? 'me' : r.connected ? '' : 'away'}>
                   <td>{r.name}</td>
+                  {money && <td>{money[r.id] !== undefined ? `¤${money[r.id]}` : '-'}</td>}
                   <td>{r.stats.kills}</td>
                   <td>{r.stats.deaths}</td>
                   <td>{r.stats.headshots}</td>
@@ -103,17 +119,20 @@ export function Scoreboard() {
   );
 }
 
-export function MatchEnd() {
+export function MatchEnd({ online }: { online: boolean }) {
   const m = useHud((s) => s.match);
   if (!m || m.phase !== 'ended') return null;
-  const title = m.winner === 'draw' ? 'Draw' : m.winner === m.myTeam ? 'Victory' : 'Defeat';
+  const won = m.winner === m.myTeam;
+  const draw = m.winner === 'draw';
+  const title = draw ? 'Draw' : won ? 'Victory' : 'Defeat';
   return (
-    <div className={`match-end ${m.winner === m.myTeam ? 'win' : m.winner === 'draw' ? 'draw' : 'loss'}`}>
+    <div className={`match-end ${won ? 'win' : draw ? 'draw' : 'loss'}`}>
       <h1>{title}</h1>
       <p>
-        {m.scores[m.myTeam]} : {m.scores[other(m.myTeam)]} · back to the lobby in a few seconds
+        {m.scores[m.myTeam]} : {m.scores[other(m.myTeam)]}
+        {online ? ' · back to the lobby in a few seconds' : ''}
       </p>
-      <Table />
+      {online && <Table />}
     </div>
   );
 }

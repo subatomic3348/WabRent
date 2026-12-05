@@ -1,4 +1,6 @@
 import {
+  buyItem,
+  createBombMatch,
   createTdm,
   createWorld,
   emptyInput,
@@ -6,13 +8,16 @@ import {
   removePlayer,
   spawnPlayer,
   stepWorld,
+  type BombConfig,
+  type MatchState,
   type PlayerInput,
+  type PlayerState,
   type SimEvent,
   type SimWorld,
   type TeamId,
 } from '@pixelstrike/sim';
-import { BUILTIN_MAPS, HORNET_AR, MATERIALS, PREFABS, SIM_CONTENT } from '@pixelstrike/content';
-import { encode, type RemotePlayer, type RoomInfo, type RoomSettings, type ServerMessage } from '@pixelstrike/protocol';
+import { BUILTIN_MAPS, DEFAULT_SIDEARM, HORNET_AR, MATERIALS, PREFABS, SIM_CONTENT } from '@pixelstrike/content';
+import { encode, type GameMode, type RemotePlayer, type RoomInfo, type RoomSettings, type ServerMessage } from '@pixelstrike/protocol';
 import type { Connection } from './connection';
 import { LagHistory } from './lag-history';
 
@@ -40,11 +45,14 @@ export interface Member {
 
 export type MapTable = Readonly<Record<string, unknown>>;
 
-export function playableMaps(maps: MapTable = BUILTIN_MAPS): string[] {
+/** Maps that support a mode (any online mode when none is given). */
+export function playableMaps(maps: MapTable = BUILTIN_MAPS, mode?: GameMode): string[] {
   return Object.entries(maps)
     .filter(([, raw]) => {
       const r = parseMap(raw);
-      return r.ok && r.map.meta.modes.includes('tdm');
+      if (!r.ok) return false;
+      const modes = r.map.meta.modes;
+      return mode ? modes.includes(mode) : modes.includes('tdm') || modes.includes('bomb');
     })
     .map(([id]) => id);
 }
@@ -65,6 +73,7 @@ export class Room {
     private readonly tickRate: number,
     snapshotRate: number,
     private readonly maps: MapTable = BUILTIN_MAPS,
+    private readonly bombConfig: Partial<BombConfig> = {},
   ) {
     this.hostId = hostId;
     this.snapshotEvery = Math.max(1, Math.round(tickRate / snapshotRate));
@@ -185,8 +194,15 @@ export class Room {
   updateSettings(by: Member, patch: Partial<RoomSettings>): string | null {
     if (by.id !== this.hostId) return 'Only the host can change settings';
     if (this.phase !== 'lobby') return 'Settings can only change in the lobby';
-    if (patch.mapId && !playableMaps(this.maps).includes(patch.mapId)) return `Unknown map ${patch.mapId}`;
-    this.settings = { ...this.settings, ...patch };
+    const next = { ...this.settings, ...patch };
+    const maps = playableMaps(this.maps, next.mode);
+    if (patch.mapId && !maps.includes(patch.mapId)) return `Map ${patch.mapId} does not support ${next.mode}`;
+    // Switching mode keeps the map if it supports the new mode, otherwise picks the first that does.
+    if (!maps.includes(next.mapId)) {
+      if (maps.length === 0) return `No map supports ${next.mode}`;
+      next.mapId = maps[0]!;
+    }
+    this.settings = next;
     this.broadcastRoom();
     return null;
   }
@@ -199,14 +215,17 @@ export class Room {
       knownMaterials: new Set(MATERIALS.keys()),
     });
     if (!parsed.ok) return `Map ${this.settings.mapId} is invalid`;
+    if (!parsed.map.meta.modes.includes(this.settings.mode)) return `Map ${this.settings.mapId} does not support ${this.settings.mode}`;
+    const bomb = this.settings.mode === 'bomb';
     const world = createWorld({
       map: parsed.map,
       content: SIM_CONTENT,
       tickRate: this.tickRate,
       seed: (Math.random() * 2 ** 31) | 0,
       dummies: false,
+      rules: { respawn: !bomb },
     });
-    world.match = createTdm(this.settings, 0, this.tickRate);
+    if (!bomb) world.match = createTdm(this.settings, 0, this.tickRate);
     world.lagCompensation = (shooter, target) => {
       const m = this.members.get(shooter.id);
       const latest = world.tick - 1;
@@ -219,6 +238,7 @@ export class Room {
     this.pendingEvents = [];
     this.phase = 'match';
     for (const m of this.members.values()) if (m.conn) this.enterMatch(m);
+    if (bomb) createBombMatch(world, { roundsToWin: this.settings.roundsToWin, config: this.bombConfig });
     this.history.record(world);
     this.broadcastRoom();
     return null;
@@ -227,8 +247,15 @@ export class Room {
   private enterMatch(m: Member): void {
     const world = this.world;
     if (!world || !m.conn) return;
-    if (!world.players.some((p) => p.id === m.id)) spawnPlayer(world, m.id, HORNET_AR.id, m.team);
+    const weapon = this.settings.mode === 'bomb' ? DEFAULT_SIDEARM : HORNET_AR.id;
+    if (!world.players.some((p) => p.id === m.id)) spawnPlayer(world, m.id, weapon, m.team);
     m.conn.send({ t: 'matchStart', mapId: this.settings.mapId, tick: world.tick, tickRate: this.tickRate, settings: this.settings });
+  }
+
+  buy(m: Member, itemId: string): string | null {
+    const p = this.world?.players.find((x) => x.id === m.id);
+    if (!this.world || !p) return 'Not in a match';
+    return buyItem(this.world, p, itemId);
   }
 
   queueInput(m: Member, seq: number, viewTick: number, input: PlayerInput): void {
@@ -252,11 +279,16 @@ export class Room {
         m.ack = next.seq;
         m.viewTick = next.viewTick;
       } else {
-        m.lastInput = { ...m.lastInput, jump: false, reload: false };
+        m.lastInput = { ...m.lastInput, jump: false, reload: false, slot: 0 };
       }
       inputs.set(m.id, m.lastInput);
     }
-    this.pendingEvents.push(...stepWorld(world, inputs));
+    const events = stepWorld(world, inputs);
+    this.pendingEvents.push(...events);
+    if (events.some((e) => e.type === 'sidesSwapped')) {
+      for (const m of this.members.values()) m.team = m.team === 'attack' ? 'defend' : 'attack';
+      this.broadcastRoom();
+    }
     this.history.record(world);
 
     if (world.tick % this.snapshotEvery === 0) this.sendSnapshots();
@@ -276,19 +308,39 @@ export class Room {
     for (const m of this.members.values()) {
       if (!m.conn) continue;
       const me = world.players.find((p) => p.id === m.id) ?? null;
+      const myTeam = me?.team ?? m.team;
       const players: RemotePlayer[] = world.players
         .filter((p) => p.id !== m.id)
-        .map((p) => ({
-          id: p.id,
-          team: p.team,
-          pos: p.pos,
-          yaw: p.yaw,
-          pitch: p.pitch,
-          crouching: p.crouching,
-          alive: p.alive,
-          health: me && p.team === me.team ? p.health : null,
-        }));
-      m.conn.sendRaw(encode({ t: 'snapshot', tick: world.tick, ack: m.ack, you: me, players, match: world.match, events }));
+        .map((p) => remoteView(p, p.team === myTeam));
+      m.conn.sendRaw(encode({ t: 'snapshot', tick: world.tick, ack: m.ack, you: me, players, match: matchView(world.match, world.players, myTeam), events }));
     }
   }
+}
+
+/** What one client sees of another player: no enemy health, armour or bomb. */
+function remoteView(p: PlayerState, ally: boolean): RemotePlayer {
+  return {
+    id: p.id,
+    team: p.team,
+    pos: p.pos,
+    yaw: p.yaw,
+    pitch: p.pitch,
+    crouching: p.crouching,
+    alive: p.alive,
+    weaponId: p.weapon.defId,
+    scoped: p.scoped,
+    action: p.action?.kind ?? null,
+    health: ally ? p.health : null,
+    armor: ally ? p.armor : null,
+    hasBomb: ally && p.hasBomb,
+  };
+}
+
+/** Hides enemy credits and who carries the bomb from players who shouldn't know. */
+function matchView(match: MatchState | null, players: readonly PlayerState[], team: TeamId): MatchState | null {
+  if (match?.mode !== 'bomb') return match;
+  const money: Record<string, number> = {};
+  for (const p of players) if (p.team === team && match.money[p.id] !== undefined) money[p.id] = match.money[p.id]!;
+  const bomb = team === 'attack' || match.bomb.state !== 'carried' ? match.bomb : { ...match.bomb, carrierId: null };
+  return { ...match, money, bomb };
 }

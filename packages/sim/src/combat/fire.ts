@@ -2,12 +2,12 @@ import { clamp, DEG, viewDir, type Vec3 } from '../core/math';
 import { rngNext } from '../core/rng';
 import { rayAABB } from '../physics/aabb';
 import type { PlayerInput } from '../input';
-import type { PlayerState } from '../entities/player';
+import { applyDamage, type PlayerState } from '../entities/player';
 import type { SimWorld } from '../world';
 import { eyeHeight } from '../movement/move';
 import { humanoidHitboxes, type HitZone } from './hitboxes';
 import { DUMMY_RESPAWN_SECONDS } from '../entities/dummy';
-import { damageAtRange, type WeaponDef } from './weapons';
+import { damageAtRange, slotOf, type WeaponDef } from './weapons';
 
 const EPS = 1e-9;
 
@@ -16,7 +16,8 @@ export function currentSpread(world: SimWorld, p: PlayerState, def: WeaponDef): 
   const s = def.spread;
   const hs = Math.hypot(p.vel.x, p.vel.z);
   const moveFactor = clamp((hs - 1) / (cfg.runSpeed - 1), 0, 1.3);
-  let deg = s.base + Math.min(s.sprayMax, Math.floor(p.weapon.sprayIndex) * s.sprayGrowth) + s.moving * moveFactor;
+  const base = p.scoped && def.scope ? def.scope.spread : s.base;
+  let deg = base + Math.min(s.sprayMax, Math.floor(p.weapon.sprayIndex) * s.sprayGrowth) + s.moving * moveFactor;
   if (!p.grounded) deg += s.airborne;
   if (p.crouching) deg *= s.crouchMultiplier;
   return deg;
@@ -27,6 +28,31 @@ function startReload(world: SimWorld, p: PlayerState, def: WeaponDef): void {
   world.events.push({ type: 'reloadStart', playerId: p.id, duration: def.reloadTime });
 }
 
+/** Swaps to the requested slot if the other weapon lives there. Switching cancels a reload. */
+export function handleSlot(world: SimWorld, p: PlayerState, input: PlayerInput): void {
+  if (!input.slot || !p.holstered) return;
+  const want = input.slot === 1 ? 'primary' : 'secondary';
+  const cur = world.content.weapons.get(p.weapon.defId);
+  const other = world.content.weapons.get(p.holstered.defId);
+  if (!cur || !other || slotOf(cur) === want || slotOf(other) !== want) return;
+  equip(world, p, p.holstered);
+}
+
+/** Makes `state` the weapon in hand (the previous one goes to the holster) and starts the draw delay. */
+export function equip(world: SimWorld, p: PlayerState, state: PlayerState['weapon']): void {
+  if (state !== p.weapon) {
+    const prev = p.weapon;
+    p.weapon = state;
+    p.holstered = p.holstered === state ? prev : p.holstered;
+  }
+  const def = world.content.weapons.get(state.defId);
+  state.reloadTimer = 0;
+  state.cooldown = def?.equipTime ?? 0.5;
+  state.triggerHeld = true;
+  p.scoped = false;
+  world.events.push({ type: 'equip', playerId: p.id, weaponId: state.defId });
+}
+
 /** Trigger, cooldown, reload and recoil for one tick. All hit decisions happen here, never on a client. */
 export function updateWeapon(world: SimWorld, p: PlayerState, input: PlayerInput): void {
   const w = p.weapon;
@@ -35,6 +61,7 @@ export function updateWeapon(world: SimWorld, p: PlayerState, input: PlayerInput
   const dt = world.dt;
 
   w.cooldown -= dt;
+  p.scoped = !!def.scope && input.aim && p.alive && !p.sprinting && w.reloadTimer === 0;
 
   if (w.reloadTimer > 0) {
     w.reloadTimer -= dt;
@@ -83,8 +110,16 @@ export function updateWeapon(world: SimWorld, p: PlayerState, input: PlayerInput
 function fireShot(world: SimWorld, p: PlayerState, def: WeaponDef): void {
   const w = p.weapon;
   const origin: Vec3 = { x: p.pos.x, y: p.pos.y + eyeHeight(p, world.movement), z: p.pos.z };
-
   const spread = currentSpread(world, p, def) * DEG;
+  const pellets = def.pellets ?? 1;
+  for (let i = 0; i < pellets; i++) firePellet(world, p, def, origin, spread);
+  applyRecoil(world, p, def);
+  w.ammo -= 1;
+  w.shotsFired += 1;
+}
+
+function firePellet(world: SimWorld, p: PlayerState, def: WeaponDef, origin: Vec3, spread: number): void {
+  const w = p.weapon;
   const r = spread * Math.sqrt(rngNext(world));
   const theta = 2 * Math.PI * rngNext(world);
   const yaw = p.yaw - w.recoilYaw * DEG + r * Math.cos(theta);
@@ -129,7 +164,7 @@ function fireShot(world: SimWorld, p: PlayerState, def: WeaponDef): void {
     if (target.kind === 'dummy') {
       const d = world.dummies.find((x) => x.id === target.id)!;
       d.health -= damage;
-      if (d.health <= 0) {
+      if (d.health <= 0 && d.alive) {
         d.health = 0;
         d.alive = false;
         d.respawnTimer = DUMMY_RESPAWN_SECONDS;
@@ -137,10 +172,11 @@ function fireShot(world: SimWorld, p: PlayerState, def: WeaponDef): void {
       }
     } else {
       const o = world.players.find((x) => x.id === target.id)!;
-      o.health -= damage;
-      o.lastDamage = { by: p.id, zone: target.zone };
-      world.events.push({ type: 'damage', playerId: o.id, amount: damage, cause: 'weapon' });
-      killed = o.health <= 0;
+      const wasUp = o.health > 0;
+      const taken = applyDamage(o, damage);
+      if (wasUp) o.lastDamage = { by: p.id, zone: target.zone };
+      world.events.push({ type: 'damage', playerId: o.id, amount: taken, cause: 'weapon' });
+      killed = wasUp && o.health <= 0;
     }
     world.events.push({
       type: 'hit',
@@ -162,6 +198,10 @@ function fireShot(world: SimWorld, p: PlayerState, def: WeaponDef): void {
     });
   }
 
+}
+
+function applyRecoil(world: SimWorld, p: PlayerState, def: WeaponDef): void {
+  const w = p.weapon;
   const pattern = def.recoil.pattern;
   const k = Math.floor(w.sprayIndex);
   if (pattern.length > 0 && k < pattern.length) {
@@ -174,6 +214,4 @@ function fireShot(world: SimWorld, p: PlayerState, def: WeaponDef): void {
     w.recoilYaw += (rngNext(world) * 2 - 1) * def.recoil.randomYawAfterPattern;
   }
   w.sprayIndex += 1;
-  w.ammo -= 1;
-  w.shotsFired += 1;
 }
