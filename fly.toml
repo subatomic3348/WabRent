@@ -1,0 +1,30 @@
+# Fly.io: `fly launch --copy-config --no-deploy`, then `fly deploy`. Change `app` to a unique name.
+app = "pixelstrike"
+primary_region = "fra"
+
+[build]
+
+[env]
+  PORT = "8420"
+
+[http_service]
+  internal_port = 8420
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  # All rooms live in one process, so never run more than one machine.
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 200
+    hard_limit = 250
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "3s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

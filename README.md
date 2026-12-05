@@ -29,6 +29,9 @@ open a second browser window (or a private window) and join your own room.
 Other machines on your network can join if you run `pnpm dev:server` and `pnpm dev:client -- --host`, then open
 `http://<your-ip>:5420`. For testing under bad network conditions, start the server with `FAKE_LAG_MS=150 pnpm dev:server`.
 
+**Host it online:** the repository includes a `Dockerfile`, `render.yaml` (Render, free tier) and `fly.toml` (Fly.io).
+See [docs/deploy.md](docs/deploy.md). `pnpm build:offline` builds a static, practice-only page with no server.
+
 **Practice range:** click **Practice range**, then **Resume** if the mouse is not captured. Esc releases the mouse and
 opens the pause menu.
 
