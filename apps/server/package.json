@@ -1,0 +1,23 @@
+{
+  "name": "@pixelstrike/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Authoritative PIXELSTRIKE game server: rooms, lobbies and the simulation tick.",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@pixelstrike/content": "workspace:*",
+    "@pixelstrike/protocol": "workspace:*",
+    "@pixelstrike/sim": "workspace:*",
+    "tsx": "^4.20.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.12"
+  }
+}

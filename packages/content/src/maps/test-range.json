@@ -1,0 +1,61 @@
+{
+  "format": "pixelstrike.map",
+  "version": 1,
+  "meta": {
+    "id": "test_range",
+    "name": "Test Range",
+    "author": "PIXELSTRIKE",
+    "modes": ["practice", "tdm"],
+    "gridSize": 0.25
+  },
+  "materials": ["floor_tiles", "concrete_wall", "brick_red", "metal_grate", "hazard", "steel_panel"],
+  "brushes": [
+    { "id": "floor", "shape": "box", "pos": [0, -0.5, 0], "size": [40, 1, 32], "mat": { "all": 1, "top": 0 } },
+    { "id": "wall_n", "shape": "box", "pos": [0, 3, -16.5], "size": [42, 6, 1], "mat": { "all": 2 } },
+    { "id": "wall_s", "shape": "box", "pos": [0, 3, 16.5], "size": [42, 6, 1], "mat": { "all": 2 } },
+    { "id": "wall_w", "shape": "box", "pos": [-20.5, 3, 0], "size": [1, 6, 32], "mat": { "all": 2 } },
+    { "id": "wall_e", "shape": "box", "pos": [20.5, 3, 0], "size": [1, 6, 32], "mat": { "all": 2 } },
+
+    { "id": "platform_w", "shape": "box", "pos": [-15, 1, -4], "size": [8, 2, 10], "mat": { "all": 1, "top": 3 } },
+    { "id": "stairs_w", "shape": "stairs", "pos": [-9.5, 1, -6], "size": [3, 2, 3], "rotY": 270, "steps": 8, "mat": { "all": 1, "top": 3 } },
+    { "id": "platform_e", "shape": "box", "pos": [15, 1, -4], "size": [8, 2, 10], "mat": { "all": 1, "top": 3 } },
+    { "id": "ramp_e", "shape": "wedge", "pos": [8.5, 1, 0], "size": [3, 2, 5], "rotY": 90, "mat": { "all": 1, "top": 3 } },
+
+    { "id": "pillar_l", "shape": "box", "pos": [-3, 2.5, -9], "size": [1, 5, 1], "mat": { "all": 5 } },
+    { "id": "pillar_r", "shape": "box", "pos": [3, 2.5, -9], "size": [1, 5, 1], "mat": { "all": 5 } },
+
+    { "id": "tunnel_roof", "shape": "box", "pos": [14, 2.2, 10], "size": [4, 1.6, 4], "mat": { "all": 5 } },
+    { "id": "tunnel_wall_a", "shape": "box", "pos": [14, 0.7, 8.25], "size": [4, 1.4, 0.5], "mat": { "all": 5 } },
+    { "id": "tunnel_wall_b", "shape": "box", "pos": [14, 0.7, 11.75], "size": [4, 1.4, 0.5], "mat": { "all": 5 } },
+
+    { "id": "lane_stripe", "shape": "box", "pos": [0, 0.01, -6.5], "size": [16, 0.02, 0.3], "mat": { "all": 4 }, "collides": false, "blocksBullets": false }
+  ],
+  "props": [
+    { "id": "crate_1", "prefab": "crate_large", "pos": [-4, 0, 3] },
+    { "id": "crate_2", "prefab": "crate_small", "pos": [-4, 1.6, 3], "rotY": 20 },
+    { "id": "crate_3", "prefab": "crate_small", "pos": [-2.6, 0, 3.4], "rotY": 10 },
+    { "id": "barrier_1", "prefab": "barrier_concrete", "pos": [-6, 0, -3] },
+    { "id": "barrier_2", "prefab": "barrier_concrete", "pos": [6, 0, -3] },
+    { "id": "barrier_3", "prefab": "barrier_concrete", "pos": [0, 0, -4.5] },
+    { "id": "barrel_1", "prefab": "barrel", "pos": [-10.5, 0, 8.5] },
+    { "id": "barrel_2", "prefab": "barrel", "pos": [-9.8, 0, 9.3] },
+    { "id": "barrel_3", "prefab": "barrel", "pos": [12, 0, 13.5] },
+    { "id": "container_1", "prefab": "container_short", "pos": [-15, 0, 11], "rotY": 90 },
+    { "id": "crate_4", "prefab": "crate_large", "pos": [12, 0, 5] }
+  ],
+  "markers": [
+    { "type": "spawn", "id": "spawn_1", "team": "any", "pos": [0, 0, 13], "yaw": 0 },
+    { "type": "spawn", "id": "spawn_attack_1", "team": "attack", "pos": [-3, 0, 13.5], "yaw": 0 },
+    { "type": "spawn", "id": "spawn_attack_2", "team": "attack", "pos": [3, 0, 13.5], "yaw": 0 },
+    { "type": "spawn", "id": "spawn_attack_3", "team": "attack", "pos": [-8, 0, 13], "yaw": 0 },
+    { "type": "spawn", "id": "spawn_defend_1", "team": "defend", "pos": [-6, 0, -14.5], "yaw": 180 },
+    { "type": "spawn", "id": "spawn_defend_2", "team": "defend", "pos": [6, 0, -14.5], "yaw": 180 },
+    { "type": "spawn", "id": "spawn_defend_3", "team": "defend", "pos": [15, 2, -2], "yaw": 180 },
+    { "type": "dummy", "id": "dummy_left", "pos": [-6, 0, -12], "yaw": 180 },
+    { "type": "dummy", "id": "dummy_center", "pos": [0, 0, -13.5], "yaw": 180 },
+    { "type": "dummy", "id": "dummy_strafe", "pos": [6, 0, -11], "yaw": 180, "motion": "strafe", "strafeWidth": 4 },
+    { "type": "dummy", "id": "dummy_platform_e", "pos": [15, 2, -7.5], "yaw": 180 },
+    { "type": "dummy", "id": "dummy_platform_w", "pos": [-15, 2, -7], "yaw": 180, "motion": "strafe", "strafeWidth": 3 }
+  ],
+  "environment": { "preset": "industrial-day", "overrides": {} }
+}

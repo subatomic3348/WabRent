@@ -1,0 +1,8 @@
+# Render blueprint: New > Blueprint, pick this repo. Free plan works (it sleeps after 15 idle minutes).
+services:
+  - type: web
+    name: pixelstrike
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
