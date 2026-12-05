@@ -23,3 +23,13 @@ Short records of choices that shape the codebase. Newest last.
 9. **Gameplay hitboxes are fixed per stance.** Appearance never changes what can be hit; dummies and players share the
    same layout.
 10. **Sprint blocks firing.** Gives sprint a real trade-off in a tactical shooter.
+11. **Round rules live in the sim, not the server.** Bomb mode (phases, plant/defuse, economy, buying) is plain data
+    and pure functions in `packages/sim`, so the server, the solo bomb drill and the tests run the same code. The
+    server only decides what each client may see: enemy credits, enemy health and the bomb carrier are stripped
+    per recipient.
+12. **Movement locks are input filters.** Buy-phase freeze, plant/defuse lock and scoped walking are applied by
+    `filterInput` inside `stepPlayer`, which the client also runs for prediction, so frozen players don't rubber-band.
+13. **Armour absorbs half of each hit.** Simple to read in the buy menu, keeps rifle headshots lethal through armour
+    (150 - 50 = 100) and makes the Kestrel body shot lethal only without armour.
+14. **Scores follow sides, swapped at half time.** `scores.attack` always means the team attacking now; at half time
+    teams, scores and credits swap and reset together, so clients never need to track squad identity.

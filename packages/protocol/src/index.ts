@@ -6,7 +6,7 @@ import type { MatchState, PlayerState, SimEvent, TeamId, Vec3 } from '@pixelstri
  * still changing. Every client message is validated by the server with the schemas below
  * before it touches game state. Bump PROTOCOL_VERSION on any incompatible change.
  */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 const Name = z
   .string()
@@ -16,8 +16,14 @@ const Finite = z.number().refine(Number.isFinite, 'must be finite');
 const Axis = Finite.transform((v) => Math.max(-1, Math.min(1, v)));
 const Team = z.enum(['attack', 'defend']);
 
+export const GameModeSchema = z.enum(['bomb', 'tdm']);
+export type GameMode = z.output<typeof GameModeSchema>;
+
 export const RoomSettingsSchema = z.object({
-  mapId: z.string().min(1).max(64).default('test_range'),
+  mode: GameModeSchema.default('bomb'),
+  mapId: z.string().min(1).max(64).default('saltworks'),
+  /** Bomb mode: rounds needed to win. Sides swap after roundsToWin - 1 rounds. */
+  roundsToWin: z.number().int().min(1).max(13).default(13),
   scoreLimit: z.number().int().min(1).max(100).default(20),
   timeLimitSeconds: z.number().int().min(60).max(1800).default(600),
   maxPlayers: z.number().int().min(2).max(10).default(10),
@@ -35,6 +41,9 @@ export const PlayerInputSchema = z.object({
   walk: z.boolean(),
   fire: z.boolean(),
   reload: z.boolean(),
+  aim: z.boolean().default(false),
+  use: z.boolean().default(false),
+  slot: z.union([z.literal(0), z.literal(1), z.literal(2)]).default(0),
 });
 
 export const ClientMessageSchema = z.discriminatedUnion('t', [
@@ -45,6 +54,7 @@ export const ClientMessageSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('setTeam'), team: Team }),
   z.object({ t: z.literal('updateSettings'), settings: RoomSettingsSchema.partial() }),
   z.object({ t: z.literal('startMatch') }),
+  z.object({ t: z.literal('buy'), itemId: z.string().min(1).max(64) }),
   z.object({
     t: z.literal('input'),
     /** Client tick number of this input; strictly increasing. */
@@ -83,8 +93,16 @@ export interface RemotePlayer {
   pitch: number;
   crouching: boolean;
   alive: boolean;
+  /** Weapon in hand, for the third-person model and kill feed. */
+  weaponId: string;
+  scoped: boolean;
+  /** Planting or defusing (everyone can hear it). */
+  action: 'plant' | 'defuse' | null;
   /** Only filled in for teammates. */
   health: number | null;
+  armor: number | null;
+  /** Only told to teammates. */
+  hasBomb: boolean;
 }
 
 export interface Snapshot {

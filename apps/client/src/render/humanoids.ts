@@ -15,6 +15,8 @@ export interface HumanoidState {
   palette: HumanoidPalette;
   /** Name shown above allies. */
   label?: string;
+  /** Draws the bomb pack on their back (only sent for teammates). */
+  hasBomb?: boolean;
 }
 
 interface View {
@@ -24,6 +26,7 @@ interface View {
   mats: THREE.MeshLambertMaterial[];
   palette: HumanoidPalette;
   label: THREE.Sprite | null;
+  pack: THREE.Mesh;
   flash: number;
   fall: number;
   crouch: number;
@@ -64,7 +67,14 @@ export class HumanoidViews {
     head.position.y = 1.48;
     body.add(head);
     group.add(body);
-    const view: View = { group, body, head, mats: [], palette: s.palette, label: null, flash: 0, fall: 0, crouch: 0 };
+    const packGeo = new THREE.BoxGeometry(0.34, 0.3, 0.14);
+    this.geos.push(packGeo);
+    const packMat = new THREE.MeshLambertMaterial({ color: '#d9a52b', emissive: '#ffffff', emissiveIntensity: 0 });
+    const pack = new THREE.Mesh(packGeo, packMat);
+    pack.position.set(0, 1.2, 0.22);
+    pack.visible = false;
+    body.add(pack);
+    const view: View = { group, body, head, mats: [packMat], palette: s.palette, label: null, pack, flash: 0, fall: 0, crouch: 0 };
     this.part(view, body, [0.16, 0.86, 0.22], c.legs, [-0.1, 0.43, 0]);
     this.part(view, body, [0.16, 0.86, 0.22], c.legs, [0.1, 0.43, 0]);
     this.part(view, body, [0.5, 0.62, 0.3], c.suit, [0, 1.17, 0]);
@@ -132,6 +142,7 @@ export class HumanoidViews {
       v.body.rotation.x = -v.fall * (Math.PI / 2);
       v.group.visible = s.alive || v.fall < 0.98;
       if (v.label) v.label.visible = s.alive;
+      v.pack.visible = !!s.hasBomb && s.alive;
       v.flash = Math.max(0, v.flash - dt);
       for (const m of v.mats) m.emissiveIntensity = v.flash > 0 ? 0.9 : 0;
     }

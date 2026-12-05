@@ -1,5 +1,6 @@
 import {
   createWorld,
+  phaseTicksLeft,
   spawnPlayer,
   stepPlayer,
   ticksLeft,
@@ -9,12 +10,12 @@ import {
   type SimWorld,
   type TeamId,
 } from '@pixelstrike/sim';
-import { HORNET_AR, SIM_CONTENT } from '@pixelstrike/content';
+import { DEFAULT_SIDEARM, HORNET_AR, SIM_CONTENT } from '@pixelstrike/content';
 import type { RemotePlayer, Snapshot } from '@pixelstrike/protocol';
 import * as THREE from 'three';
 import { net, useNet, type MatchInfo } from '../net/client';
 import type { HumanoidState } from '../render/humanoids';
-import { useHud, type Side } from '../stores/hud';
+import { useHud, type MatchHud, type Side } from '../stores/hud';
 import { BaseSession, loadMap } from './base-session';
 
 /** Remote players are drawn this far in the past so there are always two snapshots to blend. */
@@ -65,11 +66,34 @@ export class OnlineSession extends BaseSession {
     const map = loadMap(match.mapId);
     super(container, map, match.tickRate);
     this.tickRate = match.tickRate;
-    this.world = createWorld({ map, content: SIM_CONTENT, tickRate: match.tickRate, dummies: false });
+    const bomb = match.settings.mode === 'bomb';
+    this.world = createWorld({ map, content: SIM_CONTENT, tickRate: match.tickRate, dummies: false, rules: { respawn: !bomb } });
     const team = useNet.getState().room?.players.find((p) => p.id === myId)?.team ?? 'attack';
-    this.player = spawnPlayer(this.world, myId, HORNET_AR.id, team);
+    this.player = spawnPlayer(this.world, myId, bomb ? DEFAULT_SIDEARM : HORNET_AR.id, team);
     this.ready();
     net.onSnapshot((s) => this.inbox.push(s));
+  }
+
+  buy(itemId: string): void {
+    net.send({ t: 'buy', itemId });
+  }
+
+  protected override weaponOf(id: string): string | null {
+    if (id === this.myId) return this.player.weapon.defId;
+    return this.buffer.at(-1)?.players.get(id)?.weaponId ?? null;
+  }
+
+  protected override currentTick(): number {
+    return this.serverTickNow();
+  }
+
+  private spectateIndex = 0;
+  private lastHumanoids: HumanoidState[] = [];
+
+  protected override spectateTarget(): HumanoidState | null {
+    const allies = this.lastHumanoids.filter((h) => h.palette === 'ally' && h.alive).sort((a, b) => (a.id < b.id ? -1 : 1));
+    if (allies.length === 0) return null;
+    return allies[this.spectateIndex % allies.length]!;
   }
 
   override dispose(): void {
@@ -89,6 +113,7 @@ export class OnlineSession extends BaseSession {
     this.buffer.push({ tick: s.tick, players: new Map(s.players.map((p) => [p.id, p])) });
     while (this.buffer.length > 2 && this.buffer[0]!.tick < s.tick - this.tickRate) this.buffer.shift();
 
+    this.world.match = s.match;
     if (s.you) this.reconcile(s.you, s.ack);
     for (const e of s.events) {
       const own = 'playerId' in e ? e.playerId === this.myId : 'shooterId' in e ? e.shooterId === this.myId : false;
@@ -119,9 +144,14 @@ export class OnlineSession extends BaseSession {
     else this.correction.set(0, 0, 0);
   }
 
+  private prevFire = false;
+
   protected step(input: PlayerInput): SimEvent[] {
     for (const s of this.inbox.splice(0)) this.receive(s);
     if (this.clockOffset === null) return [];
+    // While spectating, a click switches to the next teammate.
+    if (!this.player.alive && input.fire && !this.prevFire) this.spectateIndex++;
+    this.prevFire = input.fire;
     const seq = this.seq++;
     net.send({ t: 'input', seq, viewTick: this.renderTick, input });
     if (!this.player.alive || !this.serverAlive) return [];
@@ -164,8 +194,10 @@ export class OnlineSession extends BaseSession {
         alive: t < 0.5 ? pa.alive : pb.alive,
         palette: ally ? 'ally' : 'enemy',
         label: ally ? roster.find((r) => r.id === id)?.name : undefined,
+        hasBomb: pb.hasBomb,
       });
     }
+    this.lastHumanoids = out;
     return out;
   }
 
@@ -178,8 +210,13 @@ export class OnlineSession extends BaseSession {
 
   private syncMatch(s: Snapshot): void {
     const m = s.match;
+    // The client keeps the server's match state so prediction applies the same rules (buy-phase freeze).
+    this.world.match = m;
     if (!m) return;
-    const hud = {
+    let hud: MatchHud;
+    if (m.mode === 'tdm') {
+      hud = {
+        mode: 'tdm',
         myTeam: this.player.team,
         scores: m.scores,
         scoreLimit: m.scoreLimit,
@@ -187,7 +224,24 @@ export class OnlineSession extends BaseSession {
         phase: m.phase,
         winner: m.winner,
         stats: m.stats,
-    };
+      };
+    } else {
+      hud = {
+        mode: 'bomb',
+        myTeam: this.player.team,
+        scores: m.scores,
+        roundsToWin: m.roundsToWin,
+        round: m.round,
+        phase: m.phase,
+        secondsLeft: Math.ceil(phaseTicksLeft(m, s.tick) / this.tickRate),
+        bomb: m.bomb.state,
+        siteLabel: m.bomb.siteLabel,
+        winner: m.winner,
+        lastRound: m.lastRound,
+        stats: m.stats,
+        money: m.money,
+      };
+    }
     // Only touch React when something visible changed (score, clock second, phase).
     const json = JSON.stringify(hud);
     if (json === this.lastMatchJson) return;

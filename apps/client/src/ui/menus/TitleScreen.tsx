@@ -14,7 +14,7 @@ export function TitleScreen() {
         <h1 className="logo">
           PIXEL<span>STRIKE</span>
         </h1>
-        <p className="tagline">Tactical pixel shooter · Phase 2 build</p>
+        <p className="tagline">Tactical pixel shooter · Phase 3 build</p>
         <nav className="menu">
           {!OFFLINE && (
             <button className="btn btn-primary" onClick={() => setScreen('online')}>
@@ -24,6 +24,9 @@ export function TitleScreen() {
           <button className={OFFLINE ? 'btn btn-primary' : 'btn'} onClick={() => setScreen('practice')}>
             Practice range
           </button>
+          <button className="btn" onClick={() => setScreen('drill')}>
+            Bomb drill (solo)
+          </button>
           <button className="btn" onClick={() => setSettingsOpen(true)}>
             Settings
           </button>
@@ -31,8 +34,8 @@ export function TitleScreen() {
         {error && <pre className="error-box">{error}</pre>}
         <p className="footnote">
           {OFFLINE
-            ? 'Web demo: single-player practice range. Online Team Deathmatch needs the game server running.'
-            : 'Online: Team Deathmatch in private rooms. Rounds, agents and the map creator arrive in later phases.'}
+            ? 'Web demo: single-player practice and a solo bomb drill. Online play needs the hosted game server.'
+            : 'Online: bomb rounds or Team Deathmatch in private rooms. Characters and the map creator arrive in later phases.'}
         </p>
       </div>
     </div>

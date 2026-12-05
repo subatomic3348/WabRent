@@ -4,15 +4,21 @@ import { createDummy, updateDummy, type DummyState } from './entities/dummy';
 import { createPlayer, type PlayerState, type TeamId } from './entities/player';
 import type { PrefabCollision } from './map/brush-geometry';
 import { buildCollision } from './map/collision-builder';
-import type { MapData, SpawnMarker } from './map/schema';
+import type { MapData } from './map/schema';
 import { DEFAULT_MOVEMENT, type MovementConfig } from './movement/config';
 import { stepMovement } from './movement/move';
 import type { CollisionWorld } from './physics/collision-world';
-import { updateWeapon } from './combat/fire';
+import { handleSlot, updateWeapon } from './combat/fire';
 import { createWeaponState, type WeaponDef } from './combat/weapons';
 import type { DeathCause, SimEvent } from './events';
 import { emptyInput, type PlayerInput } from './input';
-import { recordDeath, updateMatchClock, type MatchState } from './match/tdm';
+import { recordDeath, updateMatchClock } from './match/tdm';
+import { actionLocks, bombJoin, bombLeave, bombOnDeath, updateBombAction, updateBombMatch } from './match/bomb';
+import type { MatchState } from './match/match';
+import type { ShopItem } from './match/shop';
+import { pickSpawn, placeAtSpawn } from './match/spawning';
+
+export { pickSpawn } from './match/spawning';
 
 export const DEFAULT_TICK_RATE = 60;
 export const PLAYER_RESPAWN_SECONDS = 3;
@@ -20,10 +26,15 @@ export const PLAYER_RESPAWN_SECONDS = 3;
 export interface SimContent {
   weapons: ReadonlyMap<string, WeaponDef>;
   prefabs: ReadonlyMap<string, PrefabCollision>;
+  shop: ReadonlyMap<string, ShopItem>;
+  /** Weapon everyone starts a bomb-mode round with. */
+  defaultSidearm: string;
 }
 
 export interface SimRules {
   friendlyFire: boolean;
+  /** False in round-based modes: the dead wait for the next round. */
+  respawn: boolean;
   respawnSeconds: number;
 }
 
@@ -84,7 +95,7 @@ export function createWorld(opts: CreateWorldOptions): SimWorld {
     killY: collision.bounds.minY - 10,
     content: opts.content,
     movement: { ...DEFAULT_MOVEMENT, ...opts.movement },
-    rules: { friendlyFire: false, respawnSeconds: PLAYER_RESPAWN_SECONDS, ...opts.rules },
+    rules: { friendlyFire: false, respawn: true, respawnSeconds: PLAYER_RESPAWN_SECONDS, ...opts.rules },
     players: [],
     dummies,
     match: null,
@@ -93,60 +104,29 @@ export function createWorld(opts: CreateWorldOptions): SimWorld {
   };
 }
 
-/**
- * Chooses a spawn for a team: its own spawns (or neutral ones), preferring the one farthest
- * from living enemies. Deterministic for a given world state.
- */
-export function pickSpawn(world: SimWorld, team: TeamId, exclude?: PlayerState): SpawnMarker {
-  const all = world.map.markers.filter((m): m is SpawnMarker => m.type === 'spawn');
-  let candidates = all.filter((s) => s.team === team);
-  if (candidates.length === 0) candidates = all.filter((s) => s.team === 'any');
-  if (candidates.length === 0) candidates = all;
-  if (candidates.length === 0) throw new Error('map has no spawn markers');
-  const enemies = world.players.filter((p) => p.alive && p.team !== team && p !== exclude);
-  const friends = world.players.filter((p) => p.alive && p !== exclude);
-  let best = candidates[world.tick % candidates.length]!;
-  let bestScore = -Infinity;
-  for (const s of candidates) {
-    const d2 = (p: PlayerState) => (p.pos.x - s.pos[0]) ** 2 + (p.pos.z - s.pos[2]) ** 2;
-    const enemyDist = enemies.length ? Math.min(...enemies.map(d2)) : 1e6;
-    const crowded = friends.some((p) => d2(p) < 1);
-    const score = enemyDist - (crowded ? 1e7 : 0);
-    if (score > bestScore) {
-      bestScore = score;
-      best = s;
-    }
-  }
-  return best;
-}
-
 export function spawnPlayer(world: SimWorld, id: string, weaponId: string, team: TeamId = 'attack'): PlayerState {
   const def = world.content.weapons.get(weaponId);
   if (!def) throw new Error(`unknown weapon ${weaponId}`);
   const s = pickSpawn(world, team);
   const p = createPlayer(id, { x: s.pos[0], y: s.pos[1], z: s.pos[2] }, s.yaw * DEG, def, team);
   world.players.push(p);
+  if (world.match?.mode === 'bomb') bombJoin(world, world.match, p);
   return p;
 }
 
 export function removePlayer(world: SimWorld, id: string): void {
-  world.players = world.players.filter((p) => p.id !== id);
+  const p = world.players.find((x) => x.id === id);
+  if (p && world.match?.mode === 'bomb') bombLeave(world, world.match, p);
+  world.players = world.players.filter((x) => x.id !== id);
 }
 
 function respawnPlayer(world: SimWorld, p: PlayerState): void {
-  const s = pickSpawn(world, p.team, p);
-  const def = world.content.weapons.get(p.weapon.defId)!;
-  p.pos = { x: s.pos[0], y: s.pos[1], z: s.pos[2] };
-  p.vel = { x: 0, y: 0, z: 0 };
-  p.yaw = s.yaw * DEG;
-  p.pitch = 0;
-  p.health = p.maxHealth;
-  p.alive = true;
-  p.crouching = false;
-  p.grounded = false;
-  p.respawnTimer = 0;
-  p.lastDamage = null;
-  p.weapon = createWeaponState(def);
+  placeAtSpawn(p, pickSpawn(world, p.team, p));
+  // Deathmatch keeps the chosen loadout, with fresh magazines.
+  p.weapon = createWeaponState(world.content.weapons.get(p.weapon.defId)!);
+  const hol = p.holstered ? world.content.weapons.get(p.holstered.defId) : undefined;
+  p.holstered = hol ? createWeaponState(hol) : null;
+  p.armor = 0;
   world.events.push({ type: 'respawn', entityId: p.id, kind: 'player' });
 }
 
@@ -158,17 +138,41 @@ function kill(world: SimWorld, p: PlayerState, cause: DeathCause): void {
   p.respawnTimer = world.rules.respawnSeconds;
   p.vel = { x: 0, y: 0, z: 0 };
   world.events.push({ type: 'death', playerId: p.id, cause, killerId, headshot });
-  if (world.match) {
-    const killer = killerId ? world.players.find((x) => x.id === killerId) : undefined;
+  const killer = killerId ? (world.players.find((x) => x.id === killerId) ?? null) : null;
+  if (world.match?.mode === 'tdm') {
     recordDeath(world.match, p.id, killer ? { id: killer.id, team: killer.team } : null, headshot, world.tick);
+  } else if (world.match?.mode === 'bomb') {
+    bombOnDeath(world, world.match, p, killer, headshot);
   }
+}
+
+/**
+ * What the rules let a player do this tick: frozen during the buy phase, locked while planting
+ * or defusing, walking while scoped. Shared by the server and client prediction.
+ */
+export function filterInput(world: SimWorld, p: PlayerState, input: PlayerInput): PlayerInput {
+  const m = world.match;
+  const frozen = (m?.mode === 'bomb' && m.phase === 'buy') || m?.phase === 'ended';
+  if (frozen || actionLocks(p)) {
+    return {
+      ...emptyInput(input.yaw, input.pitch),
+      crouch: input.crouch,
+      use: input.use,
+      slot: frozen && m?.phase !== 'ended' ? input.slot : 0,
+      reload: frozen ? input.reload : false,
+    };
+  }
+  if (p.scoped) return { ...input, walk: true, sprint: false };
+  return input;
 }
 
 /**
  * Movement and weapon for one living player for one tick. The server calls it through
  * stepWorld; the client calls it directly to predict its own player.
  */
-export function stepPlayer(world: SimWorld, p: PlayerState, input: PlayerInput): void {
+export function stepPlayer(world: SimWorld, p: PlayerState, raw: PlayerInput): void {
+  const input = filterInput(world, p, raw);
+  handleSlot(world, p, input);
   stepMovement(world.collision, p, input, world.movement, world.dt, world.events);
   if (p.pos.y < world.killY || p.health <= 0) return;
   updateWeapon(world, p, input);
@@ -183,13 +187,17 @@ export function stepWorld(world: SimWorld, inputs: ReadonlyMap<string, PlayerInp
   world.tick += 1;
   const dt = world.dt;
 
+  const match = world.match;
   for (const p of world.players) {
     if (!p.alive) {
+      if (!world.rules.respawn) continue;
       p.respawnTimer -= dt;
       if (p.respawnTimer <= 1e-9) respawnPlayer(world, p);
       continue;
     }
-    stepPlayer(world, p, inputs.get(p.id) ?? emptyInput(p.yaw, p.pitch));
+    const input = inputs.get(p.id) ?? emptyInput(p.yaw, p.pitch);
+    if (match?.mode === 'bomb') updateBombAction(world, match, p, input);
+    stepPlayer(world, p, input);
     if (p.pos.y < world.killY) {
       world.events.push({ type: 'damage', playerId: p.id, amount: p.health, cause: 'out_of_bounds' });
       kill(world, p, 'out_of_bounds');
@@ -205,6 +213,7 @@ export function stepWorld(world: SimWorld, inputs: ReadonlyMap<string, PlayerInp
   for (const d of world.dummies) {
     if (updateDummy(d, time, dt)) world.events.push({ type: 'respawn', entityId: d.id, kind: 'dummy' });
   }
-  if (world.match) updateMatchClock(world.match, world.tick);
+  if (match?.mode === 'tdm') updateMatchClock(match, world.tick);
+  if (match?.mode === 'bomb') updateBombMatch(world, match, (p, cause) => kill(world, p, cause));
   return world.events;
 }

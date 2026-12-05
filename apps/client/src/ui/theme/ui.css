@@ -742,3 +742,181 @@ select {
   color: var(--ps-dim);
   margin: 6px 0 16px;
 }
+
+/* Tactical rounds (Phase 3) ----------------------------------------------------- */
+.hud-money {
+  position: absolute;
+  left: 0;
+  bottom: 52px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ps-amber);
+}
+.hud-armor {
+  margin-left: 12px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #9fc3ff;
+}
+.loadout {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--ps-dim);
+}
+.loadout b {
+  display: inline-block;
+  min-width: 16px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.1);
+  margin-right: 4px;
+}
+.loadout .active {
+  color: var(--ps-text);
+}
+.loadout .active b {
+  background: var(--ps-amber);
+  color: #111;
+  text-shadow: none;
+}
+.loadout .bomb {
+  color: var(--ps-amber);
+  font-weight: 800;
+  animation: blink 1s steps(2) infinite;
+}
+@keyframes blink {
+  50% { opacity: 0.5; }
+}
+.team-score.planted .clock {
+  color: var(--ps-red);
+  animation: blink 0.6s steps(2) infinite;
+}
+.bomb-clock {
+  font-size: 18px;
+  letter-spacing: 0.12em;
+}
+.action-bar {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+.action-bar .reload-track {
+  width: 260px;
+  height: 10px;
+  margin: 6px auto 0;
+}
+.round-banner {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  text-align: center;
+  background: rgba(10, 12, 18, 0.8);
+  padding: 12px 36px;
+  box-shadow: inset 0 3px 0 var(--ps-amber);
+  animation: banner 3200ms steps(16) forwards;
+}
+.round-banner.good { box-shadow: inset 0 3px 0 var(--ps-teal); }
+.round-banner.bad { box-shadow: inset 0 3px 0 var(--ps-red); }
+.round-banner h2 { margin: 0; font-size: 26px; }
+.round-banner.good h2 { color: var(--ps-teal); }
+.round-banner.bad h2 { color: #ff6b5c; }
+.round-banner p { margin: 6px 0 0; color: var(--ps-dim); font-size: 13px; }
+@keyframes banner {
+  0% { opacity: 0; transform: translate(-50%, -8px); }
+  6%, 85% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; }
+}
+.buy-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 110px;
+  transform: translateX(-50%);
+  font-size: 13px;
+  color: var(--ps-amber);
+}
+.death-banner.spectate {
+  top: auto;
+  bottom: 120px;
+}
+.scope {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, transparent 0, transparent 34vh, rgba(0, 0, 0, 0.94) 34.4vh);
+}
+.scope i {
+  position: absolute;
+  background: rgba(0, 0, 0, 0.85);
+}
+.scope .h { left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; }
+.scope .v { top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; }
+
+.buy-menu {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(6, 8, 12, 0.55);
+  pointer-events: auto;
+  z-index: 30;
+}
+.buy-panel {
+  background: var(--ps-panel);
+  box-shadow: inset 0 0 0 2px var(--ps-line), inset 0 4px 0 var(--ps-amber);
+  padding: 18px 22px;
+  width: min(980px, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+}
+.buy-panel header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.buy-panel h2 { margin: 0; color: var(--ps-amber); }
+.buy-money { font-size: 22px; font-weight: 800; color: var(--ps-amber); }
+.buy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.buy-grid h3 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ps-dim);
+}
+.buy-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 2px 8px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--ps-text);
+  background: rgba(255, 255, 255, 0.05);
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--ps-line);
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+.buy-item:hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--ps-amber); }
+.buy-item:disabled { opacity: 0.45; cursor: not-allowed; }
+.buy-key { color: var(--ps-dim); font-size: 11px; }
+.buy-name { font-weight: 800; }
+.buy-price { color: var(--ps-amber); font-weight: 800; }
+.buy-stats { grid-column: 1 / -1; font-size: 10px; color: var(--ps-dim); }
+.buy-panel footer { margin-top: 10px; font-size: 12px; color: var(--ps-dim); }

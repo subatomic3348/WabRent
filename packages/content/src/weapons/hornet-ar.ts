@@ -13,6 +13,7 @@ export const HORNET_AR: WeaponDef = {
   damage: { head: 150, body: 38, legs: 32 },
   falloff: { start: 30, end: 60, minMultiplier: 0.85 },
   range: 250,
+  equipTime: 0.75,
   spread: {
     base: 0.12,
     moving: 2.8,

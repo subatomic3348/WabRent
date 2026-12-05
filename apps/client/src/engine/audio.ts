@@ -1,3 +1,13 @@
+import type { WeaponClass } from '@pixelstrike/sim';
+
+const GUN_PROFILES: Record<WeaponClass, { gain: number; bright: number; thump: number; length: number }> = {
+  pistol: { gain: 0.4, bright: 6200, thump: 190, length: 0.12 },
+  smg: { gain: 0.38, bright: 6800, thump: 170, length: 0.1 },
+  shotgun: { gain: 0.75, bright: 3200, thump: 85, length: 0.3 },
+  rifle: { gain: 0.55, bright: 5200, thump: 140, length: 0.16 },
+  sniper: { gain: 0.9, bright: 4200, thump: 75, length: 0.35 },
+};
+
 /**
  * Procedural sound effects built from Web Audio oscillators and noise. Original by construction,
  * so there are no licences to track; recorded assets can replace any voice later.
@@ -119,11 +129,53 @@ export class AudioEngine {
     o.stop(t + opts.duration + 0.02);
   }
 
-  gunshot(pos?: { x: number; z: number }): void {
+  /** Each weapon class has its own report so players can tell what is shooting at them. */
+  gunshot(pos?: { x: number; z: number }, cls: WeaponClass = 'rifle'): void {
     const jitter = 1 + (Math.random() - 0.5) * 0.08;
-    this.noiseBurst({ pos, duration: 0.16, gain: 0.55, filter: 'lowpass', freq: 5200 * jitter, freqEnd: 700 });
-    this.noiseBurst({ pos, duration: 0.05, gain: 0.35, filter: 'highpass', freq: 2500 });
-    this.tone({ pos, freq: 140 * jitter, freqEnd: 45, duration: 0.11, gain: 0.6, type: 'triangle' });
+    const p = GUN_PROFILES[cls];
+    this.noiseBurst({ pos, duration: p.length, gain: p.gain, filter: 'lowpass', freq: p.bright * jitter, freqEnd: 700 });
+    this.noiseBurst({ pos, duration: 0.05, gain: p.gain * 0.6, filter: 'highpass', freq: 2500 });
+    this.tone({ pos, freq: p.thump * jitter, freqEnd: 40, duration: p.length * 0.7, gain: p.gain * 1.1, type: 'triangle' });
+    if (cls === 'sniper') this.noiseBurst({ pos, at: 0.08, duration: 0.5, gain: 0.12, filter: 'lowpass', freq: 900, freqEnd: 200 });
+  }
+
+  equip(): void {
+    this.noiseBurst({ duration: 0.05, gain: 0.2, filter: 'bandpass', freq: 2000, q: 3 });
+    this.noiseBurst({ at: 0.12, duration: 0.04, gain: 0.25, filter: 'bandpass', freq: 1300, q: 3 });
+  }
+
+  buy(): void {
+    this.tone({ freq: 990, duration: 0.06, gain: 0.1, type: 'square' });
+    this.tone({ at: 0.06, freq: 1480, duration: 0.1, gain: 0.1, type: 'square' });
+  }
+
+  denied(): void {
+    this.tone({ freq: 180, duration: 0.12, gain: 0.12, type: 'square' });
+  }
+
+  /** Planting or defusing: keypad presses, audible to everyone nearby. */
+  actionTick(pos?: { x: number; z: number }): void {
+    this.tone({ pos, freq: 1250 + Math.random() * 400, duration: 0.05, gain: 0.12, type: 'square' });
+  }
+
+  bombBeep(pos: { x: number; z: number }, urgent: boolean): void {
+    this.tone({ pos, freq: urgent ? 1900 : 1500, duration: 0.09, gain: 0.35, type: 'square' });
+  }
+
+  bombPickup(): void {
+    this.tone({ freq: 520, duration: 0.08, gain: 0.15, type: 'triangle' });
+    this.tone({ at: 0.08, freq: 780, duration: 0.1, gain: 0.15, type: 'triangle' });
+  }
+
+  explosion(pos: { x: number; z: number }): void {
+    this.noiseBurst({ pos, duration: 2.2, gain: 1.4, filter: 'lowpass', freq: 2400, freqEnd: 80 });
+    this.tone({ pos, freq: 70, freqEnd: 25, duration: 1.6, gain: 1.2, type: 'sine' });
+  }
+
+  /** Short stinger: rising for good news, falling for bad. */
+  stinger(good: boolean): void {
+    const notes = good ? [523, 659, 784] : [523, 415, 330];
+    notes.forEach((f, i) => this.tone({ at: i * 0.11, freq: f, duration: 0.22, gain: 0.14, type: 'square' }));
   }
 
   dryFire(): void {

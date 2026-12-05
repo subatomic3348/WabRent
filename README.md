@@ -2,9 +2,11 @@
 
 A browser-based, first-person, pixel-art tactical shooter. Working title.
 
-This repository is at **Phase 2: multiplayer netcode**. Real browsers play Team Deathmatch together in private rooms
-through an authoritative Node game server, with client-side prediction, interpolation and lag-compensated hitscan.
-The Milestone 1 practice range (movement, rifle, targets) is still available offline. See [TODO.md](TODO.md) for progress.
+This repository is at **Phase 3A: tactical rounds**. Real browsers play round-based bomb matches (attackers plant,
+defenders defuse, credits and a buy menu, five weapons, armour, side swap at half time) or Team Deathmatch on the
+first original map, Saltworks, through an authoritative Node game server with client-side prediction, interpolation
+and lag-compensated hitscan. Offline there is a practice range (every weapon free) and a solo bomb drill.
+See [TODO.md](TODO.md) for progress.
 
 ## Quick start
 
@@ -47,6 +49,11 @@ opens the pause menu.
 | Walk (silent footsteps, tighter spread) | Left Alt or X |
 | Crouch (tighter spread, fits under low ceilings) | C |
 | Reload | R |
+| Scope (Kestrel) | Hold right mouse button |
+| Primary / sidearm | 1 / 2 |
+| Buy menu (buy phase; any time in practice) | B, then click or press the item number |
+| Plant / defuse the bomb | Hold E (on a site / at the bomb) |
+| Spectate next teammate (while dead in bomb mode) | Left mouse button |
 | Scoreboard (online) | Hold Tab |
 | Pause | Esc |
 
@@ -54,10 +61,41 @@ Ctrl is deliberately not bound: Ctrl+W closes the browser tab.
 
 ## What works
 
+### Bomb mode (Phase 3A)
+
+- Attackers and defenders, one life per round. Each round: 20 s buy phase (frozen in spawn), 100 s to plant, 40 s fuse.
+  Attackers win by detonation or eliminating the defenders; defenders win by elimination before a plant, the clock, or
+  a defuse (7 s, hold E at the bomb). Planting takes 4 s on a site and locks movement.
+- The bomb starts on a random attacker, drops where its carrier dies (or leaves) and is picked up by walking over it.
+  Only attackers are told who carries it; teammates see a pack on the carrier's back.
+- First to 13 rounds (or 3, 5, 8 for shorter games). Sides swap at half time with a fresh economy.
+- Economy: 800 credits to start, 3000 for a round win, 1900/2400/2900 loss bonus for consecutive losses, 200 per kill,
+  300 for planting, capped at 9000. Survivors keep their weapons and armour; the dead restart with the Pike sidearm.
+  Enemy credits are never sent to your client.
+- Buy menu (B) with five weapon classes and two armour pieces, validated by the server:
+
+  | Item | Class | Credits | Notes |
+  | --- | --- | --- | --- |
+  | Pike | Sidearm | free | semi-auto, 12 rounds, starting weapon |
+  | Wasp | SMG | 1500 | 14 rounds/s, accurate on the move, short range |
+  | Ram | Shotgun | 1700 | 8 pellets, pump, deadly up close |
+  | Hornet AR | Rifle | 2900 | 10 rounds/s, one-shot headshots, learnable spray |
+  | Kestrel | Sniper | 4500 | bolt action, hold right mouse to scope, 150 body damage |
+  | Light vest / Heavy plate | Armour | 400 / 1000 | 25 / 50 points, absorbs half of each hit |
+
+- Weapon slots (1 primary, 2 sidearm) with draw times, per-class first-person models and gunshot sounds.
+- Round HUD: score and phase clock, round banners (round start, won/lost and why, plant, half time), credits, armour,
+  loadout, bomb indicator, plant/defuse progress, blinking bomb with accelerating beeps, explosion, spectate a living
+  teammate after death, credits column on the scoreboard.
+- **Saltworks**, the first original bomb map: two sites (A with a split wall, B with a raised loading dock), main
+  corridors with doorways from the attacker side, a mid lane and courtyard, and back routes from the defender spawn.
+  Generated from `tools/gen-saltworks.py`; tests walk a player from spawn to both sites to prove the routes are open.
+- **Bomb drill (solo, offline):** the same rules on Saltworks without opponents, to learn routes, buying and planting.
+
 ### Online (Phase 2)
 
 - Private rooms with five-letter codes and invite links, up to 10 players (5v5), automatic team balance, team switching
-  in the lobby, host-only settings (score limit, time limit) and start.
+  in the lobby, host-only settings (mode, map, rounds to win or score/time limits) and start.
 - Team Deathmatch: kill credit, headshot tracking, score limit and time limit, victory or defeat screen, automatic
   return to the lobby, respawns placed away from enemies, no friendly fire.
 - Server-authoritative: the server runs the same simulation at 60 Hz from player inputs only. Clients never report

@@ -15,6 +15,12 @@ export interface WeaponDef {
   /** Damage is full up to `start`, then falls linearly to `minMultiplier` at `end`. */
   falloff: { start: number; end: number; minMultiplier: number };
   range: number;
+  /** Seconds after switching to this weapon before it can fire. */
+  equipTime: number;
+  /** Projectiles per shot (shotguns). Damage values are per pellet. Default 1. */
+  pellets?: number;
+  /** Hold aim (right mouse) to scope: tighter spread, zoomed view, walk speed. */
+  scope?: { zoom: number; spread: number };
   spread: {
     /** Cone half-angle when standing still. */
     base: number;
@@ -56,6 +62,10 @@ export interface WeaponState {
   triggerHeld: boolean;
   shotsFired: number;
 }
+
+/** Pistols go in the secondary slot, everything else in the primary slot. */
+export type WeaponSlot = 'primary' | 'secondary';
+export const slotOf = (def: WeaponDef): WeaponSlot => (def.class === 'pistol' ? 'secondary' : 'primary');
 
 export function createWeaponState(def: WeaponDef): WeaponState {
   return {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTdm, emptyInput, parseMap, createWorld, spawnPlayer, stepWorld } from '../src';
-import { TEST_PREFABS, TEST_RIFLE } from './fixtures';
+import { TEST_CONTENT, TEST_RIFLE } from './fixtures';
 
 function duel(friendlyFire = false, sameTeam = false) {
   const r = parseMap({
@@ -19,7 +19,7 @@ function duel(friendlyFire = false, sameTeam = false) {
   if (!r.ok) throw new Error(r.errors.join());
   const world = createWorld({
     map: r.map,
-    content: { weapons: new Map([[TEST_RIFLE.id, TEST_RIFLE]]), prefabs: TEST_PREFABS },
+    content: TEST_CONTENT,
     rules: { friendlyFire },
   });
   world.match = createTdm({ scoreLimit: 2, timeLimitSeconds: 60 }, 0, 60);

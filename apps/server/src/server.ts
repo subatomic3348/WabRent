@@ -7,6 +7,7 @@ import { PROTOCOL_VERSION, RoomSettingsSchema, type ParsedClientMessage } from '
 import { Connection } from './connection';
 import { playableMaps, Room, type MapTable, type Member } from './room';
 import { BUILTIN_MAPS } from '@pixelstrike/content';
+import type { BombConfig } from '@pixelstrike/sim';
 
 export interface GameServerOptions {
   port: number;
@@ -20,6 +21,8 @@ export interface GameServerOptions {
   maxRooms?: number;
   /** Maps players can pick (id to raw map JSON). Defaults to the built-in maps. */
   maps?: MapTable;
+  /** Overrides for bomb-mode timings and economy (tests use short rounds). */
+  bombConfig?: Partial<BombConfig>;
   log?: (msg: string) => void;
 }
 
@@ -132,8 +135,12 @@ export function createGameServer(opts: GameServerOptions): Promise<GameServer> {
         if (memberRoom.has(conn.playerId!)) leave(conn.playerId!);
         if (rooms.size >= maxRooms) return fail(conn, 'full', 'The server is full. Try again later.');
         const settings = RoomSettingsSchema.parse(msg.settings);
-        if (!playableMaps(maps).includes(settings.mapId)) return fail(conn, 'bad_map', `Unknown map ${settings.mapId}`);
-        const room = new Room(newCode(), settings, conn.playerId!, tickRate, snapshotRate, maps);
+        if (!playableMaps(maps, settings.mode).includes(settings.mapId)) {
+          const fallback = playableMaps(maps, settings.mode)[0];
+          if (!fallback) return fail(conn, 'bad_map', `No map supports ${settings.mode}`);
+          settings.mapId = fallback;
+        }
+        const room = new Room(newCode(), settings, conn.playerId!, tickRate, snapshotRate, maps, opts.bombConfig);
         rooms.set(room.code, room);
         memberRoom.set(conn.playerId!, room);
         room.addMember(conn.playerId!, names.get(conn.playerId!) ?? 'Player', conn);
@@ -176,6 +183,9 @@ export function createGameServer(opts: GameServerOptions): Promise<GameServer> {
       case 'startMatch':
         err = room.start(member);
         if (!err) log(`room ${room.code} match started with ${room.connectedCount} players`);
+        break;
+      case 'buy':
+        err = room.buy(member, msg.itemId);
         break;
       case 'input':
         room.queueInput(member, msg.seq, msg.viewTick, msg.input);

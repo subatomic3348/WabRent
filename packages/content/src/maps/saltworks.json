@@ -1,0 +1,701 @@
+{
+ "format": "pixelstrike.map",
+ "version": 1,
+ "meta": {
+  "id": "saltworks",
+  "name": "Saltworks",
+  "author": "PIXELSTRIKE",
+  "modes": [
+   "bomb",
+   "tdm"
+  ],
+  "gridSize": 0.25
+ },
+ "materials": [
+  "floor_tiles",
+  "concrete_wall",
+  "brick_red",
+  "metal_grate",
+  "hazard",
+  "steel_panel",
+  "paint_teal",
+  "paint_red"
+ ],
+ "brushes": [
+  {
+   "id": "floor",
+   "shape": "box",
+   "pos": [
+    0.0,
+    -0.5,
+    0.0
+   ],
+   "size": [
+    64,
+    1,
+    76
+   ],
+   "mat": {
+    "all": 1,
+    "top": 0
+   }
+  },
+  {
+   "id": "wall_n",
+   "shape": "box",
+   "pos": [
+    0.0,
+    4.0,
+    -38.5
+   ],
+   "size": [
+    66,
+    8,
+    1
+   ],
+   "mat": {
+    "all": 2
+   }
+  },
+  {
+   "id": "wall_s",
+   "shape": "box",
+   "pos": [
+    0.0,
+    4.0,
+    38.5
+   ],
+   "size": [
+    66,
+    8,
+    1
+   ],
+   "mat": {
+    "all": 2
+   }
+  },
+  {
+   "id": "wall_w",
+   "shape": "box",
+   "pos": [
+    -32.5,
+    4.0,
+    0.0
+   ],
+   "size": [
+    1,
+    8,
+    76
+   ],
+   "mat": {
+    "all": 2
+   }
+  },
+  {
+   "id": "wall_e",
+   "shape": "box",
+   "pos": [
+    32.5,
+    4.0,
+    0.0
+   ],
+   "size": [
+    1,
+    8,
+    76
+   ],
+   "mat": {
+    "all": 2
+   }
+  },
+  {
+   "id": "block_mid_w",
+   "shape": "box",
+   "pos": [
+    -9.0,
+    3.0,
+    10.0
+   ],
+   "size": [
+    10,
+    6.0,
+    24
+   ],
+   "mat": {
+    "all": 2,
+    "top": 5
+   }
+  },
+  {
+   "id": "block_mid_e",
+   "shape": "box",
+   "pos": [
+    9.0,
+    3.0,
+    10.0
+   ],
+   "size": [
+    10,
+    6.0,
+    24
+   ],
+   "mat": {
+    "all": 2,
+    "top": 5
+   }
+  },
+  {
+   "id": "block_back_w",
+   "shape": "box",
+   "pos": [
+    -8.0,
+    3.0,
+    -17.0
+   ],
+   "size": [
+    8,
+    6.0,
+    14
+   ],
+   "mat": {
+    "all": 1
+   }
+  },
+  {
+   "id": "block_back_e",
+   "shape": "box",
+   "pos": [
+    8.0,
+    3.0,
+    -17.0
+   ],
+   "size": [
+    8,
+    6.0,
+    14
+   ],
+   "mat": {
+    "all": 1
+   }
+  },
+  {
+   "id": "block_a_main",
+   "shape": "box",
+   "pos": [
+    -26.0,
+    3.0,
+    9.0
+   ],
+   "size": [
+    12,
+    6.0,
+    10
+   ],
+   "mat": {
+    "all": 2
+   }
+  },
+  {
+   "id": "block_b_main",
+   "shape": "box",
+   "pos": [
+    26.0,
+    3.0,
+    9.0
+   ],
+   "size": [
+    12,
+    6.0,
+    10
+   ],
+   "mat": {
+    "all": 2
+   }
+  },
+  {
+   "id": "lintel_a",
+   "shape": "box",
+   "pos": [
+    -17.0,
+    4.2,
+    4.5
+   ],
+   "size": [
+    6,
+    2,
+    1
+   ],
+   "mat": {
+    "all": 5
+   }
+  },
+  {
+   "id": "lintel_b",
+   "shape": "box",
+   "pos": [
+    17.0,
+    4.2,
+    4.5
+   ],
+   "size": [
+    6,
+    2,
+    1
+   ],
+   "mat": {
+    "all": 5
+   }
+  },
+  {
+   "id": "dock_b",
+   "shape": "box",
+   "pos": [
+    26.0,
+    0.7,
+    -16.0
+   ],
+   "size": [
+    8,
+    1.4,
+    8
+   ],
+   "mat": {
+    "all": 1,
+    "top": 3
+   }
+  },
+  {
+   "id": "dock_b_stairs",
+   "shape": "stairs",
+   "pos": [
+    20.5,
+    0.7,
+    -16
+   ],
+   "size": [
+    4,
+    1.4,
+    3
+   ],
+   "rotY": 90,
+   "steps": 4,
+   "mat": {
+    "all": 1,
+    "top": 3
+   }
+  },
+  {
+   "id": "a_wall",
+   "shape": "box",
+   "pos": [
+    -24.0,
+    0.65,
+    -12.7
+   ],
+   "size": [
+    4,
+    1.3,
+    0.5999999999999996
+   ],
+   "mat": {
+    "all": 1,
+    "top": 4
+   }
+  },
+  {
+   "id": "site_a_mark",
+   "shape": "box",
+   "pos": [
+    -21.0,
+    0.015,
+    -12.0
+   ],
+   "size": [
+    10,
+    0.02,
+    10
+   ],
+   "mat": {
+    "all": 7
+   },
+   "collides": false,
+   "blocksBullets": false
+  },
+  {
+   "id": "site_b_mark",
+   "shape": "box",
+   "pos": [
+    21.0,
+    0.015,
+    -12.0
+   ],
+   "size": [
+    10,
+    0.02,
+    10
+   ],
+   "mat": {
+    "all": 6
+   },
+   "collides": false,
+   "blocksBullets": false
+  },
+  {
+   "id": "mid_stripe",
+   "shape": "box",
+   "pos": [
+    0.0,
+    0.015,
+    10.0
+   ],
+   "size": [
+    0.3,
+    0.02,
+    24
+   ],
+   "mat": {
+    "all": 4
+   },
+   "collides": false,
+   "blocksBullets": false
+  }
+ ],
+ "props": [
+  {
+   "id": "a_crate_1",
+   "prefab": "crate_large",
+   "pos": [
+    -18,
+    0.0,
+    -9
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "a_crate_2",
+   "prefab": "crate_small",
+   "pos": [
+    -18,
+    1.6,
+    -9
+   ],
+   "rotY": 15
+  },
+  {
+   "id": "a_crate_3",
+   "prefab": "crate_large",
+   "pos": [
+    -24,
+    0.0,
+    -16
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "a_barrel_1",
+   "prefab": "barrel",
+   "pos": [
+    -16.8,
+    0.0,
+    -15.5
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "a_main_barrier",
+   "prefab": "barrier_concrete",
+   "pos": [
+    -17,
+    0.0,
+    0
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "b_container",
+   "prefab": "container_short",
+   "pos": [
+    18.5,
+    0.0,
+    -9
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "b_crate_1",
+   "prefab": "crate_large",
+   "pos": [
+    24,
+    1.4,
+    -16
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "b_crate_2",
+   "prefab": "crate_small",
+   "pos": [
+    24,
+    3.0,
+    -16
+   ],
+   "rotY": 30
+  },
+  {
+   "id": "b_main_barrier",
+   "prefab": "barrier_concrete",
+   "pos": [
+    17,
+    0.0,
+    0
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "mid_crate_1",
+   "prefab": "crate_large",
+   "pos": [
+    0,
+    0.0,
+    8
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "mid_crate_2",
+   "prefab": "crate_small",
+   "pos": [
+    1.3,
+    0.0,
+    8.2
+   ],
+   "rotY": 20
+  },
+  {
+   "id": "mid_barrier",
+   "prefab": "barrier_concrete",
+   "pos": [
+    0,
+    0.0,
+    -6
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "court_crate_w",
+   "prefab": "crate_large",
+   "pos": [
+    -7,
+    0.0,
+    -5
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "court_crate_e",
+   "prefab": "crate_large",
+   "pos": [
+    7,
+    0.0,
+    -5
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "att_barrier_1",
+   "prefab": "barrier_concrete",
+   "pos": [
+    -9,
+    0.0,
+    26
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "att_barrier_2",
+   "prefab": "barrier_concrete",
+   "pos": [
+    9,
+    0.0,
+    26
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "def_barrel_1",
+   "prefab": "barrel",
+   "pos": [
+    -20,
+    0.0,
+    -28
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "def_barrel_2",
+   "prefab": "barrel",
+   "pos": [
+    20,
+    0.0,
+    -28
+   ],
+   "rotY": 0
+  },
+  {
+   "id": "def_crate_1",
+   "prefab": "crate_large",
+   "pos": [
+    0,
+    0.0,
+    -27
+   ],
+   "rotY": 0
+  }
+ ],
+ "markers": [
+  {
+   "type": "spawn",
+   "id": "attack_1",
+   "team": "attack",
+   "pos": [
+    -6,
+    0,
+    32
+   ],
+   "yaw": 0
+  },
+  {
+   "type": "spawn",
+   "id": "defend_1",
+   "team": "defend",
+   "pos": [
+    -6,
+    0,
+    -32
+   ],
+   "yaw": 180
+  },
+  {
+   "type": "spawn",
+   "id": "attack_2",
+   "team": "attack",
+   "pos": [
+    -3,
+    0,
+    32
+   ],
+   "yaw": 0
+  },
+  {
+   "type": "spawn",
+   "id": "defend_2",
+   "team": "defend",
+   "pos": [
+    -3,
+    0,
+    -32
+   ],
+   "yaw": 180
+  },
+  {
+   "type": "spawn",
+   "id": "attack_3",
+   "team": "attack",
+   "pos": [
+    0,
+    0,
+    32
+   ],
+   "yaw": 0
+  },
+  {
+   "type": "spawn",
+   "id": "defend_3",
+   "team": "defend",
+   "pos": [
+    0,
+    0,
+    -32
+   ],
+   "yaw": 180
+  },
+  {
+   "type": "spawn",
+   "id": "attack_4",
+   "team": "attack",
+   "pos": [
+    3,
+    0,
+    32
+   ],
+   "yaw": 0
+  },
+  {
+   "type": "spawn",
+   "id": "defend_4",
+   "team": "defend",
+   "pos": [
+    3,
+    0,
+    -32
+   ],
+   "yaw": 180
+  },
+  {
+   "type": "spawn",
+   "id": "attack_5",
+   "team": "attack",
+   "pos": [
+    6,
+    0,
+    32
+   ],
+   "yaw": 0
+  },
+  {
+   "type": "spawn",
+   "id": "defend_5",
+   "team": "defend",
+   "pos": [
+    6,
+    0,
+    -32
+   ],
+   "yaw": 180
+  },
+  {
+   "type": "bombsite",
+   "id": "site_a",
+   "label": "A",
+   "pos": [
+    -21,
+    0,
+    -12
+   ],
+   "size": [
+    10,
+    4,
+    10
+   ]
+  },
+  {
+   "type": "bombsite",
+   "id": "site_b",
+   "label": "B",
+   "pos": [
+    21,
+    0,
+    -12
+   ],
+   "size": [
+    10,
+    4,
+    10
+   ]
+  }
+ ],
+ "environment": {
+  "preset": "industrial-day",
+  "overrides": {}
+ }
+}
